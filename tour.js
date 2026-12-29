@@ -1,0 +1,156 @@
+"use strict";
+
+const VEHICLES = {
+  van: { name: "Tour van", mpg: 19, speed: 62, trunk: 6, perk: "Room for a spare tire and a few bad decisions." },
+  wagon: { name: "Station wagon", mpg: 28, speed: 72, trunk: 4, perk: "Cheap on gas. Pack light and make good time." },
+  bus: { name: "Shuttle bus", mpg: 15, speed: 54, trunk: 10, perk: "A rolling gear locker with room for every amp." }
+};
+// Each location records its city, region and position on the country map.
+const COUNTRIES = {
+  US: { name: "United States", ends: "California → New York", unit: "states",
+    layers: [
+      [["Oakland","California","CA",91,205]],
+      [["Reno","Nevada","NV",150,199],["Portland","Oregon","OR",104,97],["Boise","Idaho","ID",216,109]],
+      [["Salt Lake City","Utah","UT",250,188],["Phoenix","Arizona","AZ",238,261],["Helena","Montana","MT",310,83]],
+      [["Denver","Colorado","CO",354,186],["Albuquerque","New Mexico","NM",339,258],["Cheyenne","Wyoming","WY",333,135]],
+      [["Wichita","Kansas","KS",487,196],["Omaha","Nebraska","NE",482,150],["Tulsa","Oklahoma","OK",490,244]],
+      [["St. Louis","Missouri","MO",598,196],["Chicago","Illinois","IL",644,139],["Memphis","Tennessee","TN",624,245]],
+      [["Pittsburgh","Pennsylvania","PA",789,149],["Richmond","Virginia","VA",789,218],["Cleveland","Ohio","OH",727,162]],
+      [["Brooklyn","New York","NY",865,130]]
+    ],
+    outline:"68,41 146,64 294,82 439,88 562,87 594,97 630,88 650,98 633,120 646,133 658,106 683,100 696,110 680,137 705,123 744,120 762,108 800,100 832,78 847,78 860,49 874,47 893,78 872,104 863,124 846,144 842,160 824,181 812,209 823,218 803,240 778,266 756,283 754,307 777,354 767,366 747,349 731,311 706,300 677,296 646,307 622,303 602,320 583,303 556,301 528,317 505,324 495,349 478,343 464,310 445,293 428,306 414,292 399,275 346,267 345,279 301,272 261,276 211,254 179,249 127,234 112,214 93,203 84,177 70,163 67,139 56,122 55,94" },
+  CA: { name: "Canada", ends: "British Columbia → Newfoundland", unit: "regions",
+    layers: [
+      [["Vancouver","British Columbia","BC",102,259]],
+      [["Whitehorse","Yukon","YT",129,99],["Calgary","Alberta","AB",238,260]],
+      [["Yellowknife","Northwest Territories","NT",283,126],["Regina","Saskatchewan","SK",333,271]],
+      [["Winnipeg","Manitoba","MB",431,278],["Rankin Inlet","Nunavut","NU",441,141]],
+      [["Toronto","Ontario","ON",567,304],["Montréal","Quebec","QC",644,247]],
+      [["Moncton","New Brunswick","NB",715,271],["Charlottetown","Prince Edward Island","PE",767,240],["Halifax","Nova Scotia","NS",781,292]],
+      [["St. John’s","Newfoundland and Labrador","NL",865,205]]
+    ],
+    outline:"57,56 125,77 222,97 274,87 302,69 351,83 379,76 409,99 458,79 489,103 471,128 443,147 464,171 511,186 543,209 557,186 552,153 574,136 597,148 616,120 639,136 653,161 679,147 699,173 712,154 743,147 735,124 761,141 773,174 804,191 785,211 752,218 724,243 741,249 776,232 801,242 772,263 802,279 781,302 750,288 733,301 714,277 672,276 637,296 604,301 567,330 546,325 566,303 539,295 510,277 483,265 450,290 345,290 225,277 148,263 101,274 83,250 97,230 73,207 86,188 65,167 76,141 63,119 81,105" }
+};
+const TYPE = { start:["Home base","★"], show:["Live show","♪"], shop:["Shop","$"], event:["Unknown stop","?"], final:["Final show","★"] };
+const SHOPS = { gas:"Gas station", music:"Music store", mart:"Walmart" };
+const PRODUCTS = {
+  tire:{name:"Spare tire",price:25,detail:"Fix one flat without paying for roadside service."},
+  coffee:{name:"Coffee flask",price:14,detail:"Restore 2 stamina to every member from Band & gear."},
+  fuel:{name:"Gas voucher",price:20,detail:"Automatically cuts $35 from your next drive."},
+  strings:{name:"Fresh strings",price:36,detail:"Permanent gear. Add 1 effective talent during shows."},
+  shield:{name:"Soundcheck",price:38,detail:"Show card. Widen your timing window for eight seconds."},
+  chant:{name:"Call & response",price:44,detail:"Show card. Double the crowd gain on your next five hits."},
+  snacks:{name:"Trail mix",price:8,detail:"Restore 1 stamina to every member from Band & gear."},
+  seats:{name:"Seat conversion",price:55,detail:"Add one band slot, up to a six-member lineup."}
+};
+const STOCK = {gas:["tire","fuel","coffee"],music:["strings","shield","chant"],mart:["snacks","coffee","seats","tire"]};
+const CARD_NAMES = { ballad:"Power ballad", shield:"Soundcheck", chant:"Call & response" };
+const CREW = [
+  ["Kit Vale","Vocals",3,4,5],["Jude Park","Guitar",5,4,2],["Frankie Moon","Bass",3,5,3],
+  ["Remy Cruz","Drums",5,4,3],["Ash Reed","Keys",4,5,3],["Jo Ellis","Guitar",4,4,4],["Max Bell","Drums",4,5,3],["Lee Moss","Vocals",3,4,5]
+];
+const pick = a => a[Math.floor(Math.random()*a.length)];
+function shuffled(a){const copy=[...a];for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}return copy;}
+function member(i){const [name,role,talent,stamina,charisma]=CREW[i];return {name,role,talent,stamina,maxStamina:stamina,charisma,home:null};}
+function makeRoute(country){
+  const layers=COUNTRIES[country].layers, nodes=[];
+  const shopBag=shuffled(Object.keys(SHOPS)), eventBag=shuffled(["flat","hitch","merch","seat","lost","hitch","session"]);
+  let shops=0,events=0;
+  layers.forEach((options,depth)=>{
+    const places=shuffled(options).slice(0,2).sort((a,b)=>a[4]-b[4]);
+    const side=pick(["shop","event"]);
+    const types=shuffled(depth===1?["show",side]:depth%3===0?["event","shop"]:["show",side]);
+    places.forEach(([city,region,abbr,x,y],i)=>{
+      const type=depth===0?"start":depth===layers.length-1?"final":types[i];
+      nodes.push({id:nodes.length,depth,city,region,abbr,x,y,type,
+        shop:type==="shop"?shopBag[shops++%shopBag.length]:null,event:type==="event"?eventBag[events++%eventBag.length]:null,
+        effect:pick(["Heckler","Sprained knee","House crowd"]),sale:pick([46,62,78]),recruit:pick([3,4,5,6,7]),links:[]});
+    });
+  });
+  for(const n of nodes){const next=nodes.filter(m=>m.depth===n.depth+1);n.links=next.map(m=>m.id);}
+  for(let depth=2;depth<layers.length-1;depth++){
+    const prev=nodes.filter(n=>n.depth===depth-1),next=nodes.filter(n=>n.depth===depth);
+    if(prev.length===2 && next.length===2 && Math.random()<.72){const i=Math.floor(Math.random()*2);prev[i].links=[next[i].id];}
+  }
+  return nodes;
+}
+function newRun(name,country,vehicle){
+  return {version:1,name:name.trim().slice(0,32)||"Dead Air Club",country,vehicle,nodes:makeRoute(country),pos:0,path:[0],phase:"map",cash:350,crew:[0,1,2].map(member),capacity:3,cargo:["snacks"],cards:["ballad"],miles:0,shows:0,earnings:0,stockBought:[],result:null,pendingHome:null};
+}
+function current(r){return r.nodes[r.pos];}
+function leg(r,dest){
+  const from=current(r),v=VEHICLES[r.vehicle],miles=Math.round(Math.hypot(from.x-dest.x,from.y-dest.y)*(r.country==="CA"?3.45:3.05)/5)*5;
+  const hours=miles/v.speed;
+  return {miles,hours,cost:Math.max(1,Math.ceil(miles/v.mpg*3.45)-(r.cargo.includes("fuel")?35:0)),fatigue:hours>=7?2:1};
+}
+function recover(r,amount){r.crew.forEach(m=>m.stamina=Math.min(m.maxStamina,m.stamina+amount));}
+function useItem(r,id){const i=r.cargo.indexOf(id);if(i<0||!["snacks","coffee"].includes(id))return false;r.cargo.splice(i,1);recover(r,id==="coffee"?2:1);return true;}
+function arrival(r,id){
+  if(r.phase!=="map"||!current(r).links.includes(id))return false;
+  const dest=r.nodes[id],trip=leg(r,dest);r.cash-=trip.cost;r.miles+=trip.miles;
+  const v=r.cargo.indexOf("fuel");if(v>=0)r.cargo.splice(v,1);
+  r.crew.forEach(m=>m.stamina=Math.max(0,m.stamina-trip.fatigue));
+  r.pos=id;r.path.push(id);r.stockBought=[];r.pendingHome=r.crew.find(m=>m.home===id)?.name||null;
+  r.phase=r.cash<=0?"lost":r.pendingHome?"homecoming":"stop";r.result=r.cash<=0?{title:"Out of gas money",body:"The last drive emptied the tour fund."}:null;return true;
+}
+function finishStop(r,title,body){
+  r.result={title,body};r.phase=r.cash<=0?"lost":"result";
+}
+function canBuy(r,id){
+  const item=PRODUCTS[id];if(!item||r.cash<item.price||r.stockBought.includes(id))return false;
+  if(id==="seats")return r.capacity<6;
+  if(id in CARD_NAMES)return !r.cards.includes(id);
+  return r.cargo.length<VEHICLES[r.vehicle].trunk && !(id==="strings" && r.cargo.includes(id));
+}
+function purchase(r,id){
+  if(r.phase!=="stop"||!STOCK[current(r).shop]?.includes(id)||!canBuy(r,id))return false;
+  r.cash-=PRODUCTS[id].price;r.stockBought.push(id);
+  if(id==="seats")r.capacity++;else if(id in CARD_NAMES)r.cards.push(id);else r.cargo.push(id);
+  if(r.cash<=0)finishStop(r,"The till is empty","The last purchase took the rest of the fuel money.");return true;
+}
+function candidate(r){const base=current(r).recruit;for(let j=0;j<5;j++){const m=member(3+(base-3+j)%5);if(!r.crew.some(old=>old.name===m.name))return m;}return null;}
+function homeNode(r){const next=current(r).links[0];if(next==null)return null;return r.nodes[next].links[0]??next;}
+function eventData(r){
+  const n=current(r),free=r.crew.length<r.capacity,canSeat=r.capacity<6,guest=candidate(r),home=homeNode(r);
+  const invite=guest&&home!=null&&(free||canSeat);
+  switch(n.event){
+    case "flat":return ["Flat on the shoulder","The back tire gives out beside a faded mile marker. A tow truck pulls in behind you.",[["spare","Fit a spare tire","Uses 1 spare",r.cargo.includes("tire")],["tow","Call roadside service","−$48",true],["patch","Patch it yourselves","−2 stamina",true]]];
+    case "hitch":case "session":return [n.event==="hitch"?"A roadside hitchhiker":"The opening act",guest?guest.name+" plays "+guest.role.toLowerCase()+" and needs a ride to "+(home!=null?r.nodes[home].city:"the next town")+". They’ll play for a seat in the van.":"The local players stop by to trade stories.",[["recruit","Invite them along",free?"Free seat":canSeat?"Add a seat · $45":"Lineup full",Boolean(invite&&(free||r.cash>=45))],["pass","Trade numbers","Keep driving",true]]];
+    case "merch":return ["Bootleg merch table","A local record shop offers you a corner of its sidewalk sale. There’s time to sell a few shirts before load-out.",[["sell","Work the table","+$"+n.sale+" · −1 stamina",true],["rest","Rest in the van","+2 stamina",true]]];
+    case "seat":return ["The salvage yard","A mechanic has a folding bench that would fit the back of your ride.",[["bench","Install a bench","$35 · +1 seat",r.capacity<6&&r.cash>=35],["rest","Take a breather","+2 stamina",true]]];
+    default:return ["Wrong turn","The road ends at a locked service gate. The only way through is a toll road or a long drive back.",[["toll","Take the toll road","−$26",true],["detour","Double back","−2 stamina",true]]];
+  }
+}
+function chooseEvent(r,key){
+  if(r.phase!=="stop"||current(r).type!=="event"||!eventData(r)[2].some(c=>c[0]===key&&c[3]))return false;
+  let msg="";const drain=n=>r.crew.forEach(m=>m.stamina=Math.max(0,m.stamina-n));
+  switch(key){
+    case "spare":r.cargo.splice(r.cargo.indexOf("tire"),1);msg="The spare is on. The tour fund stays intact.";break;
+    case "tow":r.cash-=48;msg="Roadside service fits a tire for $48.";break;
+    case "patch":case "detour":drain(2);msg="It takes the whole afternoon. Everyone loses 2 stamina.";break;
+    case "recruit":{const m=candidate(r);if(r.crew.length===r.capacity){r.capacity++;r.cash-=45;}m.home=homeNode(r);r.crew.push(m);msg=m.name+" joins on "+m.role.toLowerCase()+". Their hometown is "+r.nodes[m.home].city+".";break;}
+    case "pass":msg="You swap numbers and wish each other luck.";break;
+    case "sell":r.cash+=current(r).sale;drain(1);msg="The merch table brings in $"+current(r).sale+". Everyone spends 1 stamina.";break;
+    case "rest":recover(r,2);msg="Everyone recovers 2 stamina.";break;
+    case "bench":r.cash-=35;r.capacity++;msg="For $35, the mechanic raises your lineup limit to "+r.capacity+".";break;
+    case "toll":r.cash-=26;msg="The shortcut costs $26. You make load-in on time.";break;
+  }
+  finishStop(r,"Back on the bill",msg);return true;
+}
+function hometown(r,keep){
+  if(r.phase!=="homecoming"||(keep&&r.cash<40))return false;
+  const m=r.crew.find(m=>m.name===r.pendingHome);if(keep){r.cash-=40;m.home=null;}else{r.crew=r.crew.filter(b=>b!==m);}
+  r.pendingHome=r.crew.find(m=>m.home===r.pos)?.name||null;r.phase=r.pendingHome?"homecoming":"stop";
+  if(r.cash<=0)finishStop(r,"The tour fund ran dry","The retention bonus took your remaining cash.");return true;
+}
+function settleShow(r,score,hits,total){
+  if(r.phase!=="stop"||!["final","show"].includes(current(r).type))return;
+  const good=score>=35 && hits>=Math.ceil(total*.3),charisma=r.crew.reduce((s,m)=>s+m.charisma,0);
+  const pay=good?Math.round(65+score*.8+charisma*2):-30;
+  r.cash+=pay;r.shows++;r.earnings+=Math.max(0,pay);
+  let body=good?"The room stayed with you. The door paid $"+pay+".":"A thin crowd leaves early. Venue costs take $30.";
+  if(!good&&r.crew.length>1){const m=[...r.crew].sort((a,b)=>a.stamina-b.stamina)[0];r.crew.splice(r.crew.indexOf(m),1);body+=" "+m.name+" leaves the band after load-out.";}
+  recover(r,good?2:1);
+  finishStop(r,good?"That was a show.":"Rough set",body+" You hit "+hits+" of "+total+" notes.");
+  if(current(r).type==="final")r.phase=good&&r.cash>0?"won":"lost";
+}

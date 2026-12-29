@@ -1,0 +1,40 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#191a17">
+  <title>Last Exit — Band Tour Roguelike</title>
+  <link rel="icon" href="assets/mark.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="tour.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to game</a>
+  <header>
+    <div class="bar">
+      <button class="brand" data-action="home" aria-label="Last Exit main menu">
+        <span class="mark">ϟ</span>
+        <img src="assets/wordmark.png" alt="Last Exit">
+      </button>
+      <span class="header-divider"></span>
+      <span class="header-tag">Band tour roguelike</span>
+      <div class="utilities">
+        <button id="sound" data-action="sound" title="Toggle sound"></button>
+        <button data-action="settings" aria-label="Settings" title="Settings">
+          <i data-icon="settings"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+  <main id="main" tabindex="-1"></main>
+  <footer>
+    <span><b class="status-light"></b><span id="save-status">Local save ready</span></span>
+    <span class="foot-brand">Checkpoints at tour stops</span>
+    <span>Build 1.0</span>
+  </footer>
+  <dialog id="modal" aria-labelledby="dialog-title"><div id="dialog-body"></div></dialog>
+  <div id="toast" role="status"></div>
+</body>
+</html>
