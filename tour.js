@@ -98,6 +98,7 @@ function hireDrummer(r,replace=-1){
   }else{
     r.crew.push(guest);r.capacity=Math.max(r.capacity,r.crew.length);
   }
+  grantMemberTrack(r,guest);
   r.cash-=65;return true;
 }
 function stockStrings(r,replace=-1){
@@ -132,7 +133,7 @@ const PRODUCTS = {
 const STOCK = {gas:["tire","fuel","coffee"],music:["strings","shield","chant"],mart:["snacks","coffee","seats","tire"]};
 const CARD_NAMES = { ballad:"Power ballad", shield:"Soundcheck", chant:"Call & response" };
 const GENRES = {
-  country: {name:"Country",perk:"+$8 at a paid show",drawback:"15 ms tighter timing",fee:8,window:-.015,
+  country: {name:"Country",perk:"+$8 base show pay",drawback:"15 ms tighter timing",fee:8,window:-.015,
     venue:"Honky-tonk matinee",offer:"The house band needs a fill-in before the dancers arrive."},
   folk: {name:"Folk",perk:"+1 personal stamina after a show",drawback:"−0.4 crowd per hit",recovery:1,hit:-.4,
     venue:"Porch session",offer:"A neighborhood song circle is passing the hat for an afternoon set."},
@@ -144,6 +145,49 @@ const GENRES = {
     venue:"Backline showcase",offer:"The club has a wall of amps and an empty slot on tonight’s bill."}
 };
 const GENRE_IDS=Object.keys(GENRES);
+const SONG_PRICE=45;
+function stylesOf(m){
+  return [...new Set([m.genre,...(m.styles||[])])].filter(g=>Object.hasOwn(GENRES,g));
+}
+function styleValue(m,key){return stylesOf(m).reduce((sum,g)=>sum+(GENRES[g][key]||0),0);}
+function ownedTracks(r){return TRACKS.filter(t=>r.tracks.includes(t.id));}
+function memberSong(r,m){
+  const songs=TRACKS.filter(t=>t.genre===m.genre);
+  return songs.find(t=>!r.tracks.includes(t.id))||songs[0];
+}
+function grantMemberTrack(r,m){
+  const song=memberSong(r,m);
+  const fresh=!r.tracks.includes(song.id);
+  if(fresh)r.tracks.push(song.id);
+  return {song,fresh};
+}
+function tourTrack(r){
+  const songs=ownedTracks(r);
+  return songs.find(t=>t.id===r.showTrack)||songs[0];
+}
+function venueTaste(r,track){
+  const n=current(r);
+  if(n.likes.includes(track.genre))
+    return {name:"Local favorite",cash:1.25,fans:1.5,opening:8,detail:"+25% show pay · +50% fans · +8 starting crowd"};
+  if(n.dislikes.includes(track.genre))
+    return {name:"Tough room",cash:.85,fans:.75,opening:-6,detail:"−15% show pay · −25% fans · −6 starting crowd"};
+  return {name:"Open-minded crowd",cash:1,fans:1,opening:0,detail:"Standard show pay and fans"};
+}
+function canBuyTrack(r,id){
+  return r.phase==="stop"&&current(r).type==="shop"&&current(r).shop==="music"&&
+    current(r).songStock.includes(id)&&TRACKS.some(t=>t.id===id)&&!r.tracks.includes(id)&&r.cash>=SONG_PRICE;
+}
+function purchaseTrack(r,id){
+  if(!canBuyTrack(r,id))return false;
+  r.cash-=SONG_PRICE;r.tracks.push(id);
+  if(r.cash<=0)finishStop(r,"The tour fund ran dry","The sheet music took your remaining cash.");
+  return true;
+}
+function demoTrack(r){
+  const first=TRACKS.findIndex(t=>t.id===current(r).songReward);
+  return Array.from({length:TRACKS.length},(_,i)=>TRACKS[(Math.max(0,first)+i)%TRACKS.length])
+    .find(t=>!r.tracks.includes(t.id));
+}
 const CREW = [
   ["Kit Vale","Vocals",3,4,5],["Jude Park","Guitar",5,4,2],["Frankie Moon","Bass",3,5,3],
   ["Remy Cruz","Drums",5,4,3],["Ash Reed","Keys",4,5,3],["Jo Ellis","Guitar",4,4,4],["Max Bell","Drums",4,5,3],["Lee Moss","Vocals",3,4,5]
@@ -153,22 +197,25 @@ function shuffled(a){const copy=[...a];for(let i=copy.length-1;i>0;i--){const j=
 function musicianIndex(m){return Math.max(0,CREW.findIndex(([name])=>name===m.name));}
 function member(i,genre=GENRE_IDS[i%GENRE_IDS.length]){
   const [name,role,talent,stamina,charisma]=CREW[i];
-  return {name,role,genre,talent,stamina,maxStamina:stamina,charisma,home:null};
+  return {name,role,genre,styles:[genre],talent,stamina,maxStamina:stamina,charisma,home:null};
 }
 function rollFounders(){
   return shuffled(CREW.map((_,i)=>i)).slice(0,3).map(i=>member(i,pick(GENRE_IDS)));
 }
 function startingCrew(mode,genre,founders){
-  return founders.slice(0,mode==="starter"?3:2).map(m=>({...m,genre:mode==="starter"?genre:m.genre}));
+  return founders.slice(0,mode==="starter"?3:2).map(m=>{
+    const style=mode==="starter"?genre:m.genre;
+    return {...m,genre:style,styles:[style]};
+  });
 }
 function startingCards(mode){return mode==="starter"?["ballad","shield","chant"]:["ballad"];}
 function chemistry(band){
   const counts=new Map();
   for(const m of band)counts.set(m.genre,(counts.get(m.genre)||0)+1);
-  if(band.length>=2 && counts.size===1)
-    return {name:"In Sync",detail:"One shared genre. Start each show with +10 crowd.",opening:10,hit:0};
+  if(band.length>=2 && stylesOf(band[0]).some(g=>band.every(m=>stylesOf(m).includes(g))))
+    return {name:"In Sync",detail:"Everyone shares a style. Start each show with +10 crowd.",opening:10,hit:0};
   if(counts.size===2 && [...counts.values()][0]*2===band.length)
-    return {name:"Genre Bender",detail:"Two genres, split evenly. Every hit earns +0.6 crowd.",opening:0,hit:.6};
+    return {name:"Genre Bender",detail:"Two primary genres, split evenly. Every hit earns +0.6 crowd.",opening:0,hit:.6};
   return {name:"No lineup bonus",detail:"Match everyone’s genre or split the band evenly between two genres to earn a bonus.",opening:0,hit:0};
 }
 function restoreGenres(r){
@@ -177,15 +224,26 @@ function restoreGenres(r){
   r.legNumber??=1;r.contract??="club";r.fans??=0;r.fansAtEntry??=0;
   for(const m of r.crew){
     if(!Object.hasOwn(GENRES,m.genre))m.genre=GENRE_IDS[musicianIndex(m)%GENRE_IDS.length];
+    m.styles=stylesOf(m);
   }
+  if(!Array.isArray(r.tracks)){
+    r.tracks=[];
+    r.crew.forEach(m=>grantMemberTrack(r,m));
+  }else r.tracks=[...new Set(r.tracks)].filter(id=>TRACKS.some(t=>t.id===id));
+  if(!r.tracks.length)r.crew.forEach(m=>grantMemberTrack(r,m));
+  if(!r.tracks.includes(r.showTrack))delete r.showTrack;
   for(const n of r.nodes){
     n.sceneGenre??=GENRE_IDS[n.id%GENRE_IDS.length];
     n.recruitGenre??=GENRE_IDS[n.recruit%GENRE_IDS.length];
+    n.likes??=[n.sceneGenre,GENRE_IDS[(GENRE_IDS.indexOf(n.sceneGenre)+1)%GENRE_IDS.length]];
+    n.dislikes??=[GENRE_IDS[(GENRE_IDS.indexOf(n.sceneGenre)+3)%GENRE_IDS.length]];
+    n.songStock??=Array.from({length:3},(_,i)=>TRACKS[(n.id+i)%TRACKS.length].id);
+    n.songReward??=TRACKS[n.id%TRACKS.length].id;
   }
 }
 function makeRoute(country,legNumber=1){
   const layers=routeLayers(country,legNumber), nodes=[];
-  const shopBag=shuffled(Object.keys(SHOPS)), eventBag=shuffled(["flat","hitch","merch","seat","lost","hitch","session","scene"]);
+  const shopBag=shuffled(Object.keys(SHOPS)), eventBag=shuffled(["flat","hitch","merch","seat","lost","hitch","session","scene","demo"]);
   eventBag.splice(Math.floor(Math.random()*2),0,"scene");
   let shops=0,events=0;
   layers.forEach((options,depth)=>{
@@ -194,10 +252,12 @@ function makeRoute(country,legNumber=1){
     const types=shuffled(depth===1?["show",side]:depth%3===0?["event","shop"]:["show",side]);
     places.forEach(([city,region,abbr,x,y],i)=>{
       const type=depth===0?"start":depth===layers.length-1?"final":types[i];
+      const tastes=shuffled(GENRE_IDS);
       nodes.push({id:nodes.length,depth,city,region,abbr,x,y,type,
         shop:type==="shop"?shopBag[shops++%shopBag.length]:null,event:type==="event"?eventBag[events++%eventBag.length]:null,
         effect:pick(["Heckler","Sprained knee","House crowd"]),sale:pick([46,62,78]),recruit:Math.floor(Math.random()*CREW.length),
-        sceneGenre:pick(GENRE_IDS),recruitGenre:pick(GENRE_IDS),links:[]});
+        sceneGenre:pick(GENRE_IDS),recruitGenre:pick(GENRE_IDS),likes:tastes.slice(0,2),dislikes:tastes.slice(2,3),
+        songStock:shuffled(TRACKS).slice(0,3).map(t=>t.id),songReward:pick(TRACKS).id,links:[]});
     });
   });
   for(const n of nodes){const next=nodes.filter(m=>m.depth===n.depth+1);n.links=next.map(m=>m.id);}
@@ -208,7 +268,9 @@ function makeRoute(country,legNumber=1){
   return nodes;
 }
 function newRun(name,country,vehicle,mode="normal",genre="punk",founders=rollFounders(),contract="club"){
-  return {version:1,mode,contract,legNumber:1,fans:0,fansAtEntry:0,name:name.trim().slice(0,32)||"Dead Air Club",country,vehicle,nodes:makeRoute(country),pos:0,path:[0],phase:"map",cash:350,crew:startingCrew(mode,genre,founders),capacity:3,cargo:["snacks"],cards:startingCards(mode),miles:0,shows:0,earnings:0,stockBought:[],result:null,pendingHome:null};
+  const r={version:1,mode,contract,legNumber:1,fans:0,fansAtEntry:0,name:name.trim().slice(0,32)||"Dead Air Club",country,vehicle,nodes:makeRoute(country),pos:0,path:[0],phase:"map",cash:350,crew:startingCrew(mode,genre,founders),tracks:[],capacity:3,cargo:["snacks"],cards:startingCards(mode),miles:0,shows:0,earnings:0,stockBought:[],result:null,pendingHome:null};
+  r.crew.forEach(m=>grantMemberTrack(r,m));
+  return r;
 }
 function current(r){return r.nodes[r.pos];}
 function leg(r,dest){
@@ -223,7 +285,7 @@ function arrival(r,id){
   const dest=r.nodes[id],trip=leg(r,dest);r.cash-=trip.cost;r.miles+=trip.miles;
   const v=r.cargo.indexOf("fuel");if(v>=0)r.cargo.splice(v,1);
   r.crew.forEach(m=>{
-    const extra=trip.hours>=7?(GENRES[m.genre].longDrive||0):0;
+    const extra=trip.hours>=7?styleValue(m,"longDrive"):0;
     m.stamina=Math.max(0,m.stamina-trip.fatigue-extra);
   });
   r.pos=id;r.path.push(id);r.stockBought=[];r.pendingHome=r.crew.find(m=>m.home===id)?.name||null;
@@ -254,7 +316,7 @@ function candidate(r){
 }
 function sceneOffer(r){
   const genre=current(r).sceneGenre;
-  const matches=r.crew.filter(m=>m.genre===genre).length;
+  const matches=r.crew.filter(m=>stylesOf(m).includes(genre)).length;
   return {pay:matches?40+12*matches:22,fatigue:matches?1:2};
 }
 function homeNode(r){const next=current(r).links[0];if(next==null)return null;return r.nodes[next].links[0]??next;}
@@ -264,15 +326,24 @@ function eventData(r){
   switch(n.event){
     case "scene":{
       const g=GENRES[n.sceneGenre],offer=sceneOffer(r);
-      const lessons=r.crew.flatMap((m,i)=>m.genre===n.sceneGenre?[]:[
-        ["lesson-"+i,"Coach "+m.name+" in "+g.name,"$18 · changes genre",r.cash>=18]
+      const lessons=r.crew.flatMap((m,i)=>stylesOf(m).includes(n.sceneGenre)?[]:[
+        ["lesson-"+i,"Teach "+m.name+" "+g.name,"$18 · add style",r.cash>=18]
       ]);
       return [g.venue,g.offer+" "+g.name+" players bring regulars through the door. You can take the booking or spend the afternoon learning the local style.",[
-        ["guest-set","Play the guest slot","+$"+offer.pay+" · −"+offer.fatigue+" stamina each",true],...lessons,["pass-scene","Skip the booking","No cost",true]
+        ["guest-set","Play the guest slot","+$"+offer.pay+" · −"+offer.fatigue+" stamina each",true],...lessons,
+        ...(demoTrack(r)?[["demo","Pick up "+demoTrack(r).title,"Free sheet music",true]]:[]),
+        ["pass-scene","Skip the booking","No cost",true]
+      ]];
+    }
+    case "demo":{
+      const song=demoTrack(r);
+      return ["A box of homemade demos",song?"A local songwriter offers the sheet music for "+song.title+" ("+GENRES[song.genre].name+").":"You already know every song in this box.",[
+        ["demo",song?"Learn "+song.title:"All songs collected","Permanent song",Boolean(song)],
+        ["pass-demo","Leave it for the next band","No cost",true]
       ]];
     }
     case "flat":return ["Flat on the shoulder","The back tire gives out beside a faded mile marker. A tow truck pulls in behind you.",[["spare","Fit a spare tire","Uses 1 spare",r.cargo.includes("tire")],["tow","Call roadside service","−$48",true],["patch","Patch it yourselves","−2 stamina",true]]];
-    case "hitch":case "session":return [n.event==="hitch"?"A roadside hitchhiker":"The opening act",guest?guest.name+" plays "+guest.role.toLowerCase()+" and needs a ride to "+(home!=null?r.nodes[home].city:"the next town")+". They’ll play for a seat in the van.":"The local players stop by to trade stories.",[["recruit","Invite them along",free?"Free seat":canSeat?"Add a seat · $45":"Lineup full",Boolean(invite&&(free||r.cash>=45))],["pass","Trade numbers","Keep driving",true]]];
+    case "hitch":case "session":return [n.event==="hitch"?"A roadside hitchhiker":"The opening act",guest?guest.name+" plays "+GENRES[guest.genre].name.toLowerCase()+" "+guest.role.toLowerCase()+" and brings "+memberSong(r,guest).title+". They’ll play for a ride to "+(home!=null?r.nodes[home].city:"the next town")+".":"The local players stop by to trade stories.",[["recruit","Invite them along",free?"Free seat":canSeat?"Add a seat · $45":"Lineup full",Boolean(invite&&(free||r.cash>=45))],["pass","Trade numbers","Keep driving",true]]];
     case "merch":return ["Bootleg merch table","A local record shop offers you a corner of its sidewalk sale. There’s time to sell a few shirts before load-out.",[["sell","Work the table","+$"+n.sale+" · −1 stamina",true],["rest","Rest in the van","+2 stamina",true]]];
     case "seat":return ["The salvage yard","A mechanic has a folding bench that would fit the back of your ride.",[["bench","Install a bench","$35 · +1 seat",r.capacity<6&&r.cash>=35],["rest","Take a breather","+2 stamina",true]]];
     default:return ["Wrong turn","The road ends at a locked service gate. The only way through is a toll road or a long drive back.",[["toll","Take the toll road","−$26",true],["detour","Double back","−2 stamina",true]]];
@@ -283,17 +354,19 @@ function chooseEvent(r,key){
   let msg="";const drain=n=>r.crew.forEach(m=>m.stamina=Math.max(0,m.stamina-n));
   if(key.startsWith("lesson-")){
     const m=r.crew[Number(key.slice(7))],genre=current(r).sceneGenre;
-    r.cash-=18;m.genre=genre;
-    finishStop(r,"A new sound",m.name+" spent $18 on a lesson and now plays "+GENRES[genre].name+". "+chemistry(r.crew).name+".");
+    r.cash-=18;m.styles=[...stylesOf(m),genre];
+    finishStop(r,"A new sound",m.name+" learned "+GENRES[genre].name+" for $18. All learned styles’ perks and drawbacks stack. "+chemistry(r.crew).name+".");
     return true;
   }
   switch(key){
+    case "demo":{const song=demoTrack(r);r.tracks.push(song.id);msg="You learned "+song.title+". It is now in your setlist.";break;}
+    case "pass-demo":msg="You leave the demos for another band.";break;
     case "guest-set":{const offer=sceneOffer(r);r.cash+=offer.pay;r.fans+=8;drain(offer.fatigue);msg="The guest slot paid $"+offer.pay+" and won 8 fans. Each musician spent "+offer.fatigue+" stamina.";break;}
     case "pass-scene":msg="You leave the slot open for the next band.";break;
     case "spare":r.cargo.splice(r.cargo.indexOf("tire"),1);msg="The spare is on. The tour fund stays intact.";break;
     case "tow":r.cash-=48;msg="Roadside service fits a tire for $48.";break;
     case "patch":case "detour":drain(2);msg="It takes the whole afternoon. Everyone loses 2 stamina.";break;
-    case "recruit":{const m=candidate(r);if(r.crew.length===r.capacity){r.capacity++;r.cash-=45;}m.home=homeNode(r);r.crew.push(m);msg=m.name+" joins on "+m.role.toLowerCase()+". Their hometown is "+r.nodes[m.home].city+".";break;}
+    case "recruit":{const m=candidate(r);if(r.crew.length===r.capacity){r.capacity++;r.cash-=45;}m.home=homeNode(r);r.crew.push(m);const gift=grantMemberTrack(r,m);msg=m.name+" joins on "+m.role.toLowerCase()+" and brings "+gift.song.title+(gift.fresh?". It is now in your setlist.":", already in your setlist.")+" Their hometown is "+r.nodes[m.home].city+".";break;}
     case "pass":msg="You swap numbers and wish each other luck.";break;
     case "sell":r.cash+=current(r).sale;drain(1);msg="The merch table brings in $"+current(r).sale+". Everyone spends 1 stamina.";break;
     case "rest":recover(r,2);msg="Everyone recovers 2 stamina.";break;
@@ -313,23 +386,27 @@ function hometown(r,keep){
 function showTargets(r){
   return current(r).type==="final"&&r.phase!=="warmup"?bookingTerms(r.contract,r.legNumber):{crowd:35,accuracy:30};
 }
-function settleShow(r,score,hits,total){
+function settleShow(r,score,hits,total,trackId=tourTrack(r)?.id){
   const warmup=r.phase==="warmup",final=!warmup&&current(r).type==="final";
   if(!warmup&&(r.phase!=="stop"||!["final","show"].includes(current(r).type)))return;
+  const track=ownedTracks(r).find(t=>t.id===trackId);
+  if(!track)return false;
+  const taste=venueTaste(r,track);
   const target=showTargets(r),good=score>=target.crowd&&hits>=Math.ceil(total*target.accuracy/100);
   const charisma=r.crew.reduce((s,m)=>s+m.charisma,0);
-  const genreFee=r.crew.reduce((sum,m)=>sum+(GENRES[m.genre].fee||0),0);
+  const genreFee=r.crew.reduce((sum,m)=>sum+styleValue(m,"fee"),0);
   const base=warmup?35+score*.35:65+score*.8+charisma*2;
-  const pay=good?Math.round(base)+genreFee:-30;
+  const pay=good?Math.round((base+genreFee)*taste.cash):-30;
   r.cash+=pay;r.shows++;r.earnings+=Math.max(0,pay);
   let body=good?"The room stayed with you. The door paid $"+pay+".":"A thin crowd leaves early. Venue costs take $30.";
   if(good&&genreFee)body+=" That includes $"+genreFee+" in country tips.";
+  if(good)body+=" "+track.title+" was a "+taste.name.toLowerCase()+" pick ("+Math.round((taste.cash-1)*100)+"% show pay).";
   if(good){
-    const fans=Math.round(8+16*hits/total+score*.1);
+    const fans=Math.round((8+16*hits/total+score*.1)*taste.fans);
     r.fans+=fans;body+=" You won "+fans+" fans.";
   }
   if(!good&&r.crew.length>1){const m=[...r.crew].sort((a,b)=>a.stamina-b.stamina)[0];r.crew.splice(r.crew.indexOf(m),1);body+=" "+m.name+" leaves the band after load-out.";}
-  for(const m of r.crew)m.stamina=Math.min(m.maxStamina,m.stamina+(good?2:1)+(GENRES[m.genre].recovery||0));
+  for(const m of r.crew)m.stamina=Math.min(m.maxStamina,m.stamina+(good?2:1)+styleValue(m,"recovery"));
   finishStop(r,good?"That was a show.":"Rough set",body+" You hit "+hits+" of "+total+" notes.");
   if(final){
     r.phase=good&&r.cash>0?"encore":"lost";
