@@ -928,6 +928,23 @@ dialog::backdrop {
   color:var(--paper);
 }
 
+.rider {
+  border:1px solid var(--line);
+  border-left:3px solid var(--orange);
+  background:var(--panel);
+  margin:12px 0 16px;
+  padding:16px 18px;
+}
+.rider h3 {margin:0;font:500 23px var(--display);text-transform:uppercase}
+.rider ul {display:flex;flex-wrap:wrap;gap:8px 20px;list-style:none;margin:12px 0;padding:0}
+.rider li,.rider small,.contract-brief {font-size:13px;color:var(--muted)}
+.rider li b,.lock-note {color:#ec9d74}
+.rider li.met b {color:var(--green)}
+.rider li strong {color:var(--paper);margin-left:3px}
+.lock-note {display:block;font:700 11px var(--mono);margin-top:8px}
+.stop:disabled {border-style:dashed}
+.contract-brief {margin:0 0 18px}
+
 .roster {grid-template-columns:repeat(auto-fill,minmax(min(205px,100%),1fr))}
 .member {padding:0;overflow:hidden}
 .member-details {padding:14px}

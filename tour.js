@@ -32,6 +32,92 @@ const COUNTRIES = {
     outline:"57,56 125,77 222,97 274,87 302,69 351,83 379,76 409,99 458,79 489,103 471,128 443,147 464,171 511,186 543,209 557,186 552,153 574,136 597,148 616,120 639,136 653,161 679,147 699,173 712,154 743,147 735,124 761,141 773,174 804,191 785,211 752,218 724,243 741,249 776,232 801,242 772,263 802,279 781,302 750,288 733,301 714,277 672,276 637,296 604,301 567,330 546,325 566,303 539,295 510,277 483,265 450,290 345,290 225,277 148,263 101,274 83,250 97,230 73,207 86,188 65,167 76,141 63,119 81,105" }
 };
 const TYPE = { start:["Home base","★"], show:["Live show","♪"], shop:["Shop","$"], event:["Unknown stop","?"], final:["Final show","★"] };
+const CONTRACTS={
+  club:{name:"Club headliner",cash:75,fans:20,reward:100,crowd:35,accuracy:30},
+  theater:{name:"Theater headliner",cash:150,fans:45,drummer:true,reward:240,crowd:50,accuracy:45},
+  festival:{name:"Festival headliner",cash:250,fans:70,drummer:true,strings:true,reward:430,crowd:65,accuracy:60}
+};
+// International bookings add four regional dates between the original stops.
+const EXTRA_DATES={
+  US:{
+    0:[["Redding","California","CA",98,142],["Sacramento","California","CA",119,190]],
+    1:[["Twin Falls","Idaho","ID",236,134],["Elko","Nevada","NV",203,176]],
+    3:[["Rapid City","South Dakota","SD",418,125],["Amarillo","Texas","TX",420,242]],
+    5:[["Louisville","Kentucky","KY",683,211],["Indianapolis","Indiana","IN",684,168]]
+  },
+  CA:{
+    0:[["Kamloops","British Columbia","BC",159,246],["Prince George","British Columbia","BC",157,196]],
+    1:[["Edmonton","Alberta","AB",259,211],["Fort McMurray","Alberta","AB",270,168]],
+    3:[["Thunder Bay","Ontario","ON",500,263],["Sudbury","Ontario","ON",550,280]],
+    4:[["Québec City","Quebec","QC",676,233],["Sherbrooke","Quebec","QC",667,270]]
+  }
+};
+function routeLayers(country,legNumber){
+  const layers=COUNTRIES[country].layers;
+  if(legNumber===1)return layers;
+  return layers.flatMap((places,i)=>EXTRA_DATES[country][i]?[places,EXTRA_DATES[country][i]]:[places]);
+}
+function bookingTerms(id,legNumber){
+  const base=CONTRACTS[id],level=Math.min(legNumber-1,6);
+  return {...base,cash:base.cash+level*20,fans:base.fans+level*8,reward:base.reward+level*50,
+    crowd:base.crowd+level*2,accuracy:base.accuracy+level*2};
+}
+function contractGoals(r,fuel=0){
+  const t=bookingTerms(r.contract,r.legNumber);
+  const goals=[
+    {label:fuel?"Cash after final drive":"Cash reserve",value:Math.max(0,r.cash-fuel),target:t.cash,unit:"$"},
+    {label:"Fans this leg",value:r.fans-r.fansAtEntry,target:t.fans}
+  ];
+  if(t.drummer)goals.push({label:"Drummer in lineup",value:Number(r.crew.some(m=>m.role==="Drums")),target:1});
+  if(t.strings)goals.push({label:"Fresh strings in trunk",value:Number(r.cargo.includes("strings")),target:1});
+  return goals;
+}
+function canTravel(r,id){
+  if(r.phase!=="map"||!current(r).links.includes(id))return false;
+  const dest=r.nodes[id];
+  return dest.type!=="final"||contractGoals(r,leg(r,dest).cost).every(g=>g.value>=g.target);
+}
+function atBookingDesk(r){
+  return r.phase==="map"&&current(r).links.some(id=>r.nodes[id].type==="final");
+}
+function startWarmup(r){
+  if(!atBookingDesk(r))return false;
+  r.phase="warmup";return true;
+}
+function sessionDrummer(r){
+  return CREW.findIndex(([name,role])=>role==="Drums"&&!r.crew.some(m=>m.name===name));
+}
+function hireDrummer(r,replace=-1){
+  if(!atBookingDesk(r)||r.cash<=65||r.crew.some(m=>m.role==="Drums"))return false;
+  const i=sessionDrummer(r);
+  if(i<0)return false;
+  const guest=member(i,current(r).recruitGenre);
+  if(r.crew.length===6){
+    if(!Number.isInteger(replace)||!r.crew[replace])return false;
+    r.crew.splice(replace,1,guest);
+  }else{
+    r.crew.push(guest);r.capacity=Math.max(r.capacity,r.crew.length);
+  }
+  r.cash-=65;return true;
+}
+function stockStrings(r,replace=-1){
+  const cost=PRODUCTS.strings.price;
+  if(!atBookingDesk(r)||r.cash<=cost||r.cargo.includes("strings"))return false;
+  if(r.cargo.length>=VEHICLES[r.vehicle].trunk){
+    if(!Number.isInteger(replace)||!r.cargo[replace])return false;
+    r.cargo.splice(replace,1,"strings");
+  }else r.cargo.push("strings");
+  r.cash-=cost;return true;
+}
+function nextCountry(r){return r.country==="US"?"CA":"US";}
+function goInternational(r,contract){
+  if(r.phase!=="encore"||!Object.hasOwn(CONTRACTS,contract))return false;
+  const country=nextCountry(r),legNumber=r.legNumber+1;
+  Object.assign(r,{country,legNumber,contract,nodes:makeRoute(country,legNumber),fansAtEntry:r.fans,
+    pos:0,path:[0],phase:"map",result:null,pendingHome:null,stockBought:[]});
+  for(const m of r.crew)m.home=null;
+  return true;
+}
 const SHOPS = { gas:"Gas station", music:"Music store", mart:"Walmart" };
 const PRODUCTS = {
   tire:{name:"Spare tire",price:25,detail:"Fix one flat without paying for roadside service."},
@@ -73,7 +159,7 @@ function rollFounders(){
   return shuffled(CREW.map((_,i)=>i)).slice(0,3).map(i=>member(i,pick(GENRE_IDS)));
 }
 function startingCrew(mode,genre,founders){
-  return founders.map(m=>({...m,genre:mode==="starter"?genre:m.genre}));
+  return founders.slice(0,mode==="starter"?3:2).map(m=>({...m,genre:mode==="starter"?genre:m.genre}));
 }
 function startingCards(mode){return mode==="starter"?["ballad","shield","chant"]:["ballad"];}
 function chemistry(band){
@@ -87,6 +173,8 @@ function chemistry(band){
 }
 function restoreGenres(r){
   r.mode??="normal";
+  if(r.legNumber==null&&r.phase==="won")r.phase="encore";
+  r.legNumber??=1;r.contract??="club";r.fans??=0;r.fansAtEntry??=0;
   for(const m of r.crew){
     if(!Object.hasOwn(GENRES,m.genre))m.genre=GENRE_IDS[musicianIndex(m)%GENRE_IDS.length];
   }
@@ -95,8 +183,8 @@ function restoreGenres(r){
     n.recruitGenre??=GENRE_IDS[n.recruit%GENRE_IDS.length];
   }
 }
-function makeRoute(country){
-  const layers=COUNTRIES[country].layers, nodes=[];
+function makeRoute(country,legNumber=1){
+  const layers=routeLayers(country,legNumber), nodes=[];
   const shopBag=shuffled(Object.keys(SHOPS)), eventBag=shuffled(["flat","hitch","merch","seat","lost","hitch","session","scene"]);
   eventBag.splice(Math.floor(Math.random()*2),0,"scene");
   let shops=0,events=0;
@@ -119,8 +207,8 @@ function makeRoute(country){
   }
   return nodes;
 }
-function newRun(name,country,vehicle,mode="normal",genre="punk",founders=rollFounders()){
-  return {version:1,mode,name:name.trim().slice(0,32)||"Dead Air Club",country,vehicle,nodes:makeRoute(country),pos:0,path:[0],phase:"map",cash:350,crew:startingCrew(mode,genre,founders),capacity:3,cargo:["snacks"],cards:startingCards(mode),miles:0,shows:0,earnings:0,stockBought:[],result:null,pendingHome:null};
+function newRun(name,country,vehicle,mode="normal",genre="punk",founders=rollFounders(),contract="club"){
+  return {version:1,mode,contract,legNumber:1,fans:0,fansAtEntry:0,name:name.trim().slice(0,32)||"Dead Air Club",country,vehicle,nodes:makeRoute(country),pos:0,path:[0],phase:"map",cash:350,crew:startingCrew(mode,genre,founders),capacity:3,cargo:["snacks"],cards:startingCards(mode),miles:0,shows:0,earnings:0,stockBought:[],result:null,pendingHome:null};
 }
 function current(r){return r.nodes[r.pos];}
 function leg(r,dest){
@@ -131,7 +219,7 @@ function leg(r,dest){
 function recover(r,amount){r.crew.forEach(m=>m.stamina=Math.min(m.maxStamina,m.stamina+amount));}
 function useItem(r,id){const i=r.cargo.indexOf(id);if(i<0||!["snacks","coffee"].includes(id))return false;r.cargo.splice(i,1);recover(r,id==="coffee"?2:1);return true;}
 function arrival(r,id){
-  if(r.phase!=="map"||!current(r).links.includes(id))return false;
+  if(!canTravel(r,id))return false;
   const dest=r.nodes[id],trip=leg(r,dest);r.cash-=trip.cost;r.miles+=trip.miles;
   const v=r.cargo.indexOf("fuel");if(v>=0)r.cargo.splice(v,1);
   r.crew.forEach(m=>{
@@ -200,7 +288,7 @@ function chooseEvent(r,key){
     return true;
   }
   switch(key){
-    case "guest-set":{const offer=sceneOffer(r);r.cash+=offer.pay;drain(offer.fatigue);msg="The guest slot paid $"+offer.pay+". Each musician spent "+offer.fatigue+" stamina.";break;}
+    case "guest-set":{const offer=sceneOffer(r);r.cash+=offer.pay;r.fans+=8;drain(offer.fatigue);msg="The guest slot paid $"+offer.pay+" and won 8 fans. Each musician spent "+offer.fatigue+" stamina.";break;}
     case "pass-scene":msg="You leave the slot open for the next band.";break;
     case "spare":r.cargo.splice(r.cargo.indexOf("tire"),1);msg="The spare is on. The tour fund stays intact.";break;
     case "tow":r.cash-=48;msg="Roadside service fits a tire for $48.";break;
@@ -218,18 +306,36 @@ function hometown(r,keep){
   if(r.phase!=="homecoming"||(keep&&r.cash<40))return false;
   const m=r.crew.find(m=>m.name===r.pendingHome);if(keep){r.cash-=40;m.home=null;}else{r.crew=r.crew.filter(b=>b!==m);}
   r.pendingHome=r.crew.find(m=>m.home===r.pos)?.name||null;r.phase=r.pendingHome?"homecoming":"stop";
-  if(r.cash<=0)finishStop(r,"The tour fund ran dry","The retention bonus took your remaining cash.");return true;
+  if(r.cash<=0)finishStop(r,"The tour fund ran dry","The retention bonus took your remaining cash.");
+  if(!r.crew.length){r.phase="lost";r.result={title:"Last member home",body:"Your last musician stayed home. The tour is over."};}
+  return true;
+}
+function showTargets(r){
+  return current(r).type==="final"&&r.phase!=="warmup"?bookingTerms(r.contract,r.legNumber):{crowd:35,accuracy:30};
 }
 function settleShow(r,score,hits,total){
-  if(r.phase!=="stop"||!["final","show"].includes(current(r).type))return;
-  const good=score>=35 && hits>=Math.ceil(total*.3),charisma=r.crew.reduce((s,m)=>s+m.charisma,0);
+  const warmup=r.phase==="warmup",final=!warmup&&current(r).type==="final";
+  if(!warmup&&(r.phase!=="stop"||!["final","show"].includes(current(r).type)))return;
+  const target=showTargets(r),good=score>=target.crowd&&hits>=Math.ceil(total*target.accuracy/100);
+  const charisma=r.crew.reduce((s,m)=>s+m.charisma,0);
   const genreFee=r.crew.reduce((sum,m)=>sum+(GENRES[m.genre].fee||0),0);
-  const pay=good?Math.round(65+score*.8+charisma*2)+genreFee:-30;
+  const base=warmup?35+score*.35:65+score*.8+charisma*2;
+  const pay=good?Math.round(base)+genreFee:-30;
   r.cash+=pay;r.shows++;r.earnings+=Math.max(0,pay);
   let body=good?"The room stayed with you. The door paid $"+pay+".":"A thin crowd leaves early. Venue costs take $30.";
   if(good&&genreFee)body+=" That includes $"+genreFee+" in country tips.";
+  if(good){
+    const fans=Math.round(8+16*hits/total+score*.1);
+    r.fans+=fans;body+=" You won "+fans+" fans.";
+  }
   if(!good&&r.crew.length>1){const m=[...r.crew].sort((a,b)=>a.stamina-b.stamina)[0];r.crew.splice(r.crew.indexOf(m),1);body+=" "+m.name+" leaves the band after load-out.";}
   for(const m of r.crew)m.stamina=Math.min(m.maxStamina,m.stamina+(good?2:1)+(GENRES[m.genre].recovery||0));
   finishStop(r,good?"That was a show.":"Rough set",body+" You hit "+hits+" of "+total+" notes.");
-  if(current(r).type==="final")r.phase=good&&r.cash>0?"won":"lost";
+  if(final){
+    r.phase=good&&r.cash>0?"encore":"lost";
+    if(r.phase==="encore"){
+      const reward=bookingTerms(r.contract,r.legNumber).reward;
+      r.cash+=reward;r.earnings+=reward;r.result.body+=" The promoter paid your $"+reward+" headliner bonus.";
+    }
+  }
 }
