@@ -944,6 +944,9 @@ dialog::backdrop {
 .lock-note {display:block;font:700 11px var(--mono);margin-top:8px}
 .stop:disabled {border-style:dashed}
 .contract-brief {margin:0 0 18px}
+.track-picker {margin:16px 0}
+.track-picker select {display:block;width:100%;max-width:100%;margin:8px 0 12px;padding:10px;background:var(--ink);color:var(--paper);border:1px solid var(--line);font:14px Arial;text-transform:none;letter-spacing:0}
+.track-picker audio {width:100%;height:36px}
 
 .roster {grid-template-columns:repeat(auto-fill,minmax(min(205px,100%),1fr))}
 .member {padding:0;overflow:hidden}

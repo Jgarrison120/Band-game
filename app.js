@@ -23,7 +23,7 @@ const ic=(name)=>'<svg class="ico" aria-hidden="true" viewBox="0 0 24 24">'+(sha
 const btn=(action,label,kind="secondary",extra="",disabled=false)=>'<button class="'+kind+'" data-action="'+action+'" '+extra+(disabled?" disabled":"")+'>'+label+'</button>';
 function getStored(k){try{return JSON.parse(localStorage.getItem(k));}catch{return null;}}
 let settings=Object.assign({sound:true,volume:75,motion:true},getStored(PREF)||{});
-let run=getStored(SAVE),view="menu",draft=null,live=null,travelTimer=null,toastTimer;
+let run=getStored(SAVE),view="menu",draft=null,live=null,travelTimer=null,toastTimer,practiceTrack=null;
 if(!run||run.version!==1||!COUNTRIES[run.country]||!VEHICLES[run.vehicle]||!Array.isArray(run.nodes)||!run.nodes[run.pos]||!Array.isArray(run.crew))run=null;
 if(run)restoreGenres(run);
 function save(){try{localStorage.setItem(SAVE,JSON.stringify(run));document.querySelector("#save-status").textContent="CHECKPOINT SAVED";}catch{document.querySelector("#save-status").textContent="SAVE UNAVAILABLE";toast("Browser storage is unavailable. This run lasts for this session.");}}
@@ -31,8 +31,8 @@ function prefs(){try{localStorage.setItem(PREF,JSON.stringify(settings));}catch{
 function soundUI(){const b=document.querySelector("#sound");b.innerHTML=ic(settings.sound?"sound":"mute")+"<span>SOUND "+(settings.sound?"ON":"OFF")+"</span>";b.setAttribute("aria-pressed",settings.sound);if(live){live.audio.muted=!settings.sound;live.audio.volume=settings.volume/100;}document.body.classList.toggle("still",!settings.motion);}
 function toast(msg){const el=document.querySelector("#toast");el.textContent=msg;el.classList.add("active");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("active"),3000);}
 function line(a,b){return '<div class="section-line"><span class="eyebrow"><b class="slashes">//</b>'+a+'</span><span class="section-index">'+b+'</span></div>';}
-function screen(name,html){if(view!==name)window.scrollTo(0,0);view=name;main.innerHTML=html;}
-function dialog(title,body){dialogBody.innerHTML='<div class="modal-head"><h2 id="dialog-title">'+title+'</h2><button class="close" data-action="close" aria-label="Close dialog">×</button></div>'+body;if(!modal.open)modal.showModal();}
+function screen(name,html){if(view!==name)window.scrollTo(0,0);main.querySelectorAll("audio").forEach(a=>a.pause());view=name;main.innerHTML=html;}
+function dialog(title,body){dialogBody.querySelectorAll("audio").forEach(a=>a.pause());dialogBody.innerHTML='<div class="modal-head"><h2 id="dialog-title">'+title+'</h2><button class="close" data-action="close" aria-label="Close dialog">×</button></div>'+body;if(!modal.open)modal.showModal();}
 function menu(){
   const active=run&&!["won","lost"].includes(run.phase);
   screen("menu",line("TOUR HQ","MAIN MENU")+
@@ -51,11 +51,29 @@ const guideEntries={
 };
 function guide(tab){
   const tabs=[["route","The route"],["gear","Band & gear"],["shows","Playing shows"]];
-  dialog("Tour handbook",'<div class="tabs">'+tabs.map(([id,t])=>btn("guide",t,id===tab?"active":"","data-id="+id)).join("")+'</div>'+guideEntries[tab].map(([t,d])=>'<div class="entry"><strong>'+t+'</strong><p>'+d+'</p></div>').join("")+(tab==="shows"?'<div class="soundcheck">'+btn("practice",ic("play")+"Play a practice set","primary")+'</div>':""));
+  dialog("Tour handbook",'<div class="tabs">'+tabs.map(([id,t])=>btn("guide",t,id===tab?"active":"","data-id="+id)).join("")+'</div>'+guideEntries[tab].map(([t,d])=>'<div class="entry"><strong>'+t+'</strong><p>'+d+'</p></div>').join("")+(tab==="shows"?trackPicker(true)+'<div class="soundcheck">'+btn("practice",ic("play")+"Play a practice set","primary")+'</div>':""));
 }
 function portrait(m){
   const index=musicianIndex(m);
   return `<span aria-hidden="true" class="portrait" style="background-image:url('assets/portraits/${m.genre}.jpg');background-position:${(index%4)*100/3}% ${Math.floor(index/4)*100}%"></span>`;
+}
+function showTrack(practice=false){
+  const stored=practice?practiceTrack:run?.showTrack;
+  const selected=TRACKS.find(t=>t.id===stored);
+  if(selected)return selected;
+  const counts={};
+  for(const m of run?.crew||[])counts[m.genre]=(counts[m.genre]||0)+1;
+  const genre=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0]||"punk";
+  const options=TRACKS.filter(t=>t.genre===genre);
+  return options[(practice?0:run?.pos||0)%options.length];
+}
+function trackPicker(practice=false){
+  const selected=showTrack(practice);
+  const options=GENRE_IDS.map(g=>'<optgroup label="'+GENRES[g].name+'">'+
+    TRACKS.filter(t=>t.genre===g).map(t=>'<option value="'+t.id+'"'+(t.id===selected.id?" selected":"")+'>'+
+      t.title+' · '+Math.round(t.bpm)+' BPM</option>').join("")+'</optgroup>').join("");
+  return `<div class="track-picker"><label class="field">Test track<select data-track="${practice?"practice":"show"}">${options}</select></label>
+    <audio controls preload="none" src="${selected.file}" aria-label="Preview ${selected.title}"></audio></div>`;
 }
 function lineupBonus(band){
   const bonus=chemistry(band);
@@ -196,7 +214,7 @@ function renderRun(){
     const preview=guest?'<div class="recruit-preview">'+musicianCard(guest)+(run.crew.length<6?'<div class="field">With this recruit</div>'+lineupBonus([...run.crew,guest]):"")+'</div>':"";
     screen("run",header+'<section class="panel event"><span class="label">Roadside encounter</span><h2>'+escapeHtml(title)+'</h2><p>'+escapeHtml(description)+'</p>'+preview+'<div class="choices">'+choices.map(([id,t,c,ok])=>btn("choose",escapeHtml(t)+"<small>"+escapeHtml(c)+"</small>","choice-btn","data-id="+id,!ok)).join("")+'</div></section>');return;
   }
-  screen("run",header+'<section class="panel event"><span class="label">'+(run.phase==="warmup"?"Warm-up show":n.type==="final"?"Final show":"Tonight’s set")+'</span><h2>Basement Receipt</h2><p>32 seconds · 120 BPM · '+effectText(n.effect)+'</p><div class="entry"><strong>Soundcheck</strong><div class="lineup-keys">'+showLanes(run.crew).map(({label,musician})=>'<span><kbd>'+label+'</kbd> '+escapeHtml(musician.name)+' · '+escapeHtml(musician.role)+' · '+GENRES[musician.genre].name+'</span>').join("")+'</div><p>Press the matching key or tap its lane when a note crosses the white line. Finish with '+showStandard(showTargets(run))+'.</p></div><div class="entry"><strong>Show cards</strong><p>'+run.cards.map(k=>CARD_NAMES[k]).join(" · ")+' — use the numbered keys or tap a card once per show.</p></div><div class="soundcheck">'+lineupBonus(run.crew)+btn("play",ic("play")+"Start set","primary")+(run.phase==="warmup"?btn("backdesk","Back to booking desk"):"")+'</div></section>');
+  screen("run",header+'<section class="panel event"><span class="label">'+(run.phase==="warmup"?"Warm-up show":n.type==="final"?"Final show":"Tonight’s set")+'</span><h2>'+escapeHtml(showTrack().title)+'</h2>'+trackPicker()+'<p>'+GENRES[showTrack().genre].name+' · '+Math.round(showTrack().duration)+' seconds · '+Math.round(showTrack().bpm)+' BPM · '+effectText(n.effect)+'</p><div class="entry"><strong>Soundcheck</strong><div class="lineup-keys">'+showLanes(run.crew).map(({label,musician})=>'<span><kbd>'+label+'</kbd> '+escapeHtml(musician.name)+' · '+escapeHtml(musician.role)+' · '+GENRES[musician.genre].name+'</span>').join("")+'</div><p>Press the matching key or tap its lane when a note crosses the white line. Finish with '+showStandard(showTargets(run))+'.</p></div><div class="entry"><strong>Show cards</strong><p>'+run.cards.map(k=>CARD_NAMES[k]).join(" · ")+' — use the numbered keys or tap a card once per show.</p></div><div class="soundcheck">'+lineupBonus(run.crew)+btn("play",ic("play")+"Start set","primary")+(run.phase==="warmup"?btn("backdesk","Back to booking desk"):"")+'</div></section>');
 }
 function effectText(effect){return {Heckler:"A heckler makes misses cost more crowd energy.","Sprained knee":"A sprained knee shortens your timing window.","House crowd":"The house crowd starts with extra energy."}[effect];}
 function inventory(){
@@ -241,6 +259,7 @@ function laneButtons(lanes){
 }
 function playSet(practice){
   if(live||(!practice&&run?.phase!=="warmup"&&(run?.phase!=="stop"||!["show","final"].includes(current(run).type))))return;
+  document.querySelectorAll("audio").forEach(a=>a.pause());
   const activeTour=run&&!["won","lost"].includes(run.phase);
   const band=practice&&!activeTour?[0,1,2].map(i=>member(i)):run.crew;
   const lanes=showLanes(band),effect=practice?"House crowd":current(run).effect;
@@ -249,15 +268,16 @@ function playSet(practice){
   const talent=avg("talent")+(!practice&&run.cargo.includes("strings")?1:0);
   const chart=[],indices=lanes.map((_,i)=>i);
   let upcoming=[];
-  for(let beat=3;beat<=61;beat++){
-    if(beat%8===7)continue;
+  const track=showTrack(practice);
+  for(const [beat,time] of track.beats.entries()){
+    if(time<1.5||time>track.duration-.7||beat%8===7)continue;
     if(!upcoming.length)upcoming=shuffled(indices);
-    chart.push({time:beat*.5+.005,lane:upcoming.pop(),done:false,el:null});
+    chart.push({time,lane:upcoming.pop(),done:false,el:null});
   }
-  const audio=new Audio("assets/basement-receipt.wav");audio.preload="auto";audio.volume=settings.volume/100;audio.muted=!settings.sound;
+  const audio=new Audio(track.file);audio.preload="auto";audio.volume=settings.volume/100;audio.muted=!settings.sound;
   const cards=practice?["ballad","shield","chant"]:[...run.cards];
-  live={practice,audio,lanes,chart,cards,used:[],hits:0,combo:0,crowd:(effect==="House crowd"?52:42)+bonus.opening,effect,window:.121+talent*.01-(effect==="Sprained knee" ? .035 : 0),gain:1.3+avg("stamina")*.18+bonus.hit,boost:0,shieldUntil:0,paused:false,ready:false,raf:0};
-  screen("live",line(practice?"PRACTICE SET":"LIVE SHOW",practice?"SOUNDCHECK":escapeHtml(run.name))+'<div class="topline"><div><span class="label">'+(practice?"Rehearsal room":escapeHtml(current(run).city))+'</span><h1 class="title">Basement Receipt</h1></div>'+btn("pause","Pause set")+'</div><div class="show-grid"><div class="stage" aria-label="Rhythm lanes">'+laneButtons(lanes)+'</div><aside class="box"><span class="label">Crowd meter</span><h2 id="crowd">0%</h2><div class="meter"><i id="crowd-bar"></i></div><div class="between"><span class="chip" id="combo">0 combo</span><span class="micro" id="clock">0:32</span></div><p id="judgment" aria-live="off">Get ready…</p><div class="entry"><strong>'+effect+'</strong><p>'+effectText(effect)+'</p></div><div class="entry"><strong>Show cards</strong><p>Tap a card or press its number.</p></div><div class="show-cards">'+cards.map((id,i)=>btn("card",(i+1)+" · "+CARD_NAMES[id],"secondary",'id="card-'+id+'" data-id="'+id+'"')).join("")+'</div></aside></div>');
+  live={practice,audio,track,lanes,chart,cards,used:[],hits:0,combo:0,crowd:(effect==="House crowd"?52:42)+bonus.opening,effect,window:.121+talent*.01-(effect==="Sprained knee" ? .035 : 0),gain:1.3+avg("stamina")*.18+bonus.hit,boost:0,shieldUntil:0,paused:false,ready:false,raf:0};
+  screen("live",line(practice?"PRACTICE SET":"LIVE SHOW",practice?"SOUNDCHECK":escapeHtml(run.name))+'<div class="topline"><div><span class="label">'+(practice?"Rehearsal room":escapeHtml(current(run).city))+'</span><h1 class="title">'+escapeHtml(track.title)+'</h1></div>'+btn("pause","Pause set")+'</div><div class="show-grid"><div class="stage" aria-label="Rhythm lanes">'+laneButtons(lanes)+'</div><aside class="box"><span class="label">Crowd meter</span><h2 id="crowd">0%</h2><div class="meter"><i id="crowd-bar"></i></div><div class="between"><span class="chip" id="combo">0 combo</span><span class="micro" id="clock">0:'+String(Math.ceil(track.duration)).padStart(2,"0")+'</span></div><p id="judgment" aria-live="off">Get ready…</p><div class="entry"><strong>'+effect+'</strong><p>'+effectText(effect)+'</p></div><div class="entry"><strong>Show cards</strong><p>Tap a card or press its number.</p></div><div class="show-cards">'+cards.map((id,i)=>btn("card",(i+1)+" · "+CARD_NAMES[id],"secondary",'id="card-'+id+'" data-id="'+id+'"')).join("")+'</div></aside></div>');
   const session=live;
   audio.addEventListener("error",()=>{if(live!==session)return;pauseSet();dialog("Audio unavailable","<p>The show track could not be loaded. Return to the checkpoint and try again.</p>"+btn("quitset","Leave set","primary"));},{once:true});
   audio.addEventListener("ended",()=>{if(live===session)finishSet();},{once:true});
@@ -282,7 +302,7 @@ function frame(){
     if(!n.el){n.el=document.createElement("i");n.el.className="beat";lanes[n.lane].append(n.el);}
     n.el.style.bottom=(15+(n.time-t)*85/1.5)+"%";
   }
-  const remain=Math.max(0,Math.ceil(32-t));document.querySelector("#clock").textContent="0:"+String(remain).padStart(2,"0");
+  const remain=Math.max(0,Math.ceil(s.track.duration-t));document.querySelector("#clock").textContent="0:"+String(remain).padStart(2,"0");
   s.raf=requestAnimationFrame(frame);
 }
 function hit(lane){
@@ -351,6 +371,12 @@ function action(name,id){
 }
 document.addEventListener("click",e=>{const el=e.target.closest("[data-action]");if(el&&!el.disabled)action(el.dataset.action,el.dataset.id);});
 document.addEventListener("pointerdown",e=>{const el=e.target.closest("[data-lane]");if(el){e.preventDefault();hit(Number(el.dataset.lane));}});
+document.addEventListener("change",e=>{
+  if(!e.target.matches("[data-track]")||live)return;
+  if(!TRACKS.some(t=>t.id===e.target.value))return;
+  if(e.target.dataset.track==="practice"){practiceTrack=e.target.value;guide("shows");}
+  else{run.showTrack=e.target.value;save();renderRun();}
+});
 document.addEventListener("input",e=>{if(e.target.id==="band-name")draft.name=e.target.value;if(e.target.id==="volume"){settings.volume=Number(e.target.value);document.querySelector("#volume-value").textContent=settings.volume+"%";prefs();}});
 document.addEventListener("keydown",e=>{
   if(live&&!modal.open){const key=e.key.toLowerCase();
@@ -362,6 +388,7 @@ document.addEventListener("keydown",e=>{
   if((e.key==="Enter"||e.key===" ")&&e.target.matches(".map-node.available")){e.preventDefault();action("travel",e.target.dataset.id);}
 });
 modal.addEventListener("cancel",e=>{e.preventDefault();closeModal();});
+modal.addEventListener("close",()=>modal.querySelectorAll("audio").forEach(a=>a.pause()));
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&live&&!live.paused)pauseMenu();});
 document.querySelectorAll("[data-icon]").forEach(s=>s.outerHTML=ic(s.dataset.icon));soundUI();menu();
 
