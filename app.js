@@ -36,8 +36,8 @@ function dialog(title,body){dialogBody.innerHTML='<div class="modal-head"><h2 id
 function menu(){
   const active=run&&!["won","lost"].includes(run.phase);
   screen("menu",line("TOUR HQ","MAIN MENU")+
-    '<section class="hero"><div class="hero-copy"><span class="micro">'+(active?"CHECKPOINT / "+escapeHtml(current(run).city):"NO ACTIVE TOUR")+'</span><h1><img src="assets/wordmark.png" alt="Last Exit"></h1><div class="ribbon">BAND TOUR ROGUELIKE</div><p>One van. Three bandmates. A country to cross.<br>Play the shows. Pay for gas. Keep the band together.</p><div class="actions">'+btn("new",ic("play")+"New tour","primary")+btn("continue",ic("save")+"Continue","secondary","",!active)+'</div></div><span class="caption">TOUR VAN / 19 MPG</span></section>'+
-    '<div class="hero-rail"><span>'+ic("crew")+'3 starting members</span><span>'+ic("cash")+'$350 tour fund</span><span>'+ic("route")+'Randomized routes</span></div>'+
+    '<section class="hero"><div class="hero-copy"><span class="micro">'+(active?"CHECKPOINT / "+escapeHtml(current(run).city):"NO ACTIVE TOUR")+'</span><h1><img src="assets/wordmark.png" alt="Last Exit"></h1><div class="ribbon">BAND TOUR ROGUELIKE</div><p>One van. A country to cross. A headliner slot to earn.<br>Play the shows. Pay for gas. Keep the band together.</p><div class="actions">'+btn("new",ic("play")+"New tour","primary")+btn("continue",ic("save")+"Continue","secondary","",!active)+'</div></div><span class="caption">TOUR VAN / 19 MPG</span></section>'+
+    '<div class="hero-rail"><span>'+ic("crew")+'2–3 starting members</span><span>'+ic("cash")+'$350 tour fund</span><span>'+ic("route")+'Randomized routes</span></div>'+
     '<section class="handbook"><div class="desk-head"><h2>'+ic("book")+'Tour handbook</h2></div><div class="cards">'+[
       ["route","The route","Plan your stops and keep the wheels turning.","route"],
       ["amp","Band & gear","Meet your crew and see what fits in the van.","gear"],
@@ -45,9 +45,9 @@ function menu(){
     ].map(([icon,title,desc,page])=>'<button class="desk-card" data-action="guide" data-id="'+page+'"><span class="desk-top"><span class="icon-tile">'+ic(icon)+'</span>'+ic("external")+'</span><h3>'+title+'</h3><p>'+desc+'</p></button>').join("")+'</div></section>');
 }
 const guideEntries={
-  route:[["Choose a country","Cross the United States or Canada. Orange routes lead to the stops you can reach next. Each drive spends cash and stamina. The vehicle’s mileage sets your fuel bill."],["Read the map","♪ Live shows pay the bills. $ Shops offer supplies and upgrades. ? Stops reveal an event with a choice. ★ Marks the final venue."],["Keep a checkpoint","Your browser saves at stops and on either side of events. Leaving during a drive returns to your departure point. Leaving a show returns to soundcheck."],["Finish the tour","Keep your cash above zero and play a successful final show."]],
-  gear:[["Build a lineup","Start with three musicians and three seats. Seat conversions and roadside benches raise the limit to six. Pick up players on the road and decide whether to pay their hometown bonus."],["Know your crew","Talent widens the hit window. Stamina helps the band bring the crowd in on hits. Charisma improves your cut of the door. A failed set can cost a bandmate."],["Lineup bonuses","Two or more musicians sharing one genre get In Sync and open shows with +10 crowd. An exact half-and-half split between two genres gets Genre Bender and +0.6 crowd per hit."],["Local music scenes","Genre bookings pay more and cost less stamina when you bring a local favorite. A lesson changes one musician’s genre, portrait and traits."],["Pack the trunk","Tires fix flats. Gas vouchers reduce your next fare. Use coffee and trail mix in Band & gear to restore stamina. The gas station, music store and Walmart stock different items."]],
-  shows:[["Play the beat","Each bandmate gets one lane. Match the letter keys from left to right along the home row. With a drummer, use Space for the drum lane. Hit the key as its note crosses the white line. On touchscreens, tap the lane. An early or late hit costs crowd energy."],["Work the crowd","Finish with at least 35% crowd and hit 30% of the notes to get paid. Hecklers punish misses. A sprained knee narrows the timing window."],["Play a card","Press 1–3 or tap a card. Power ballad lifts the crowd instantly. Find more cards in music stores. Each card refreshes for the next show."]]
+  route:[["Choose a country","Cross the United States or Canada. Orange routes lead to the stops you can reach next. Each drive spends cash and stamina. The vehicle’s mileage sets your fuel bill."],["Read the map","♪ Live shows pay the bills. $ Shops offer supplies and upgrades. ? Stops reveal an event with a choice. ★ Marks the final venue."],["Keep a checkpoint","Your browser saves at stops and on either side of events. Leaving during a drive returns to your departure point. Leaving a show returns to soundcheck."],["Finish the tour","Meet the booking’s cash, local fan and lineup or gear requirements before driving to the finale. Warm-up shows at the booking desk can close a shortfall. Win the finale to collect the bonus, then end the tour or book another country in Forever mode."]],
+  gear:[["Build a lineup","Normal starts with two random musicians and an open seat. Starter gives you three musicians sharing one genre. Seat conversions and roadside benches raise the limit to six. Pick up players on the road and decide whether to pay their hometown bonus."],["Know your crew","Talent widens the hit window. Stamina helps the band bring the crowd in on hits. Charisma improves your cut of the door. A failed set can cost a bandmate."],["Lineup bonuses","Two or more musicians sharing one genre get In Sync and open shows with +10 crowd. An exact half-and-half split between two genres gets Genre Bender and +0.6 crowd per hit."],["Local music scenes","Genre bookings pay more and cost less stamina when you bring a local favorite. A lesson changes one musician’s genre, portrait and traits."],["Pack the trunk","Tires fix flats. Gas vouchers reduce your next fare. Use coffee and trail mix in Band & gear to restore stamina. The gas station, music store and Walmart stock different items."]],
+  shows:[["Play the beat","Each bandmate gets one lane. Match the letter keys from left to right along the home row. With a drummer, use Space for the drum lane. Hit the key as its note crosses the white line. On touchscreens, tap the lane. An early or late hit costs crowd energy."],["Work the crowd","Regular shows require 35% crowd and 30% of the notes. Headliner contracts set their own finale targets. Successful shows bring cash and fans. Hecklers punish misses. A sprained knee narrows the timing window."],["Play a card","Press 1–3 or tap a card. Power ballad lifts the crowd instantly. Find more cards in music stores. Each card refreshes for the next show."]]
 };
 function guide(tab){
   const tabs=[["route","The route"],["gear","Band & gear"],["shows","Playing shows"]];
@@ -75,6 +75,48 @@ function musicianCard(m){
 function founderPreview(band){
   return '<div class="founders">'+band.map(m=>`<div>${portrait(m)}<strong>${escapeHtml(m.name)}</strong><small>${GENRES[m.genre].name} · ${m.role}</small></div>`).join("")+'</div>';
 }
+function termsText(t){
+  const needs=["$"+t.cash+" after fuel",t.fans+" local fans"];
+  if(t.drummer)needs.push("a drummer");
+  if(t.strings)needs.push("fresh strings");
+  return needs.join(" · ");
+}
+function showStandard(t){return t.crowd+"% crowd and "+t.accuracy+"% of notes hit";}
+function contractPanel(){
+  const terms=bookingTerms(run.contract,run.legNumber);
+  const fuel=atBookingDesk(run)?leg(run,run.nodes[current(run).links[0]]).cost:0;
+  const rows=contractGoals(run,fuel).map(g=>{
+    const met=g.value>=g.target,prefix=g.unit||"";
+    return `<li class="${met?"met":""}"><b aria-label="${met?"met":"needed"}">${met?"✓":"○"}</b>
+      ${g.label} <strong>${prefix}${g.value} / ${prefix}${g.target}</strong></li>`;
+  }).join("");
+  return `<section class="rider"><div class="between"><h3>${terms.name}</h3><span class="chip">+$${terms.reward} bonus</span></div>
+    <ul>${rows}</ul><small>Qualify before the final drive. At the venue, finish with ${showStandard(terms)}.</small></section>`;
+}
+function bookingDesk(){
+  if(!atBookingDesk(run))return "";
+  const t=CONTRACTS[run.contract],offers=[btn("warmup","Play a warm-up show","secondary")];
+  if(t.drummer&&!run.crew.some(m=>m.role==="Drums")){
+    const name=CREW[sessionDrummer(run)][0];
+    if(run.crew.length<6)offers.push(btn("hire","Hire "+name+" · $65","secondary","",run.cash<=65));
+    else run.crew.forEach((m,i)=>offers.push(btn("hire","Replace "+escapeHtml(m.name)+" with "+name+" · $65","secondary","data-id="+i,run.cash<=65)));
+  }
+  if(t.strings&&!run.cargo.includes("strings")){
+    const price=PRODUCTS.strings.price;
+    if(run.cargo.length<VEHICLES[run.vehicle].trunk)offers.push(btn("supply","Buy fresh strings · $"+price,"secondary","",run.cash<=price));
+    else run.cargo.forEach((item,i)=>offers.push(btn("supply","Replace "+PRODUCTS[item].name+" with strings · $"+price,"secondary","data-id="+i,run.cash<=price)));
+  }
+  return '<section class="rider"><h3>Final booking desk</h3><p>Warm-up shows earn cash and local fans. A failed set still costs $30 and can cost a bandmate.</p><div class="actions">'+offers.join("")+'</div></section>';
+}
+function internationalOffer(){
+  if(run.phase!=="encore")return;
+  const country=nextCountry(run),legNumber=run.legNumber+1;
+  const choices=Object.keys(CONTRACTS).map(id=>{
+    const t=bookingTerms(id,legNumber);
+    return btn("cross",`<span><b>${t.name} · +$${t.reward}</b><br>${termsText(t)}<br>Finale · ${showStandard(t)}</span>`,"choice-btn","data-id="+id);
+  }).join("");
+  dialog("Book the next leg",`<p>Leg ${legNumber} takes you to ${COUNTRIES[country].name} for ${routeLayers(country,legNumber).length-1} stops. Take your lineup, van, cash and gear with you. Build a new local following for this booking.</p><div class="choices">${choices}</div>`);
+}
 function setup(){
   const c=COUNTRIES[draft.country],v=VEHICLES[draft.vehicle];
   const selector=(action,id,name,info,selected)=>btn(action,"<b>"+name+"</b><small>"+info+"</small>","selector"+(selected?" selected":""),'data-id="'+id+'" aria-pressed="'+selected+'"');
@@ -86,23 +128,25 @@ function setup(){
     <span class="label">Booking sheet</span><h2>Start a tour</h2><p class="sub">Pick your lineup, route and ride.</p>
     <label class="field">Band name<input id="band-name" maxlength="32" value="${escapeHtml(draft.name)}"></label>
     <span class="field">Tour mode</span><div class="selector-list">
-    ${selector("mode","normal","Normal","Random trio · one card",draft.mode==="normal")}
+    ${selector("mode","normal","Normal","Random duo · one card",draft.mode==="normal")}
     ${selector("mode","starter","Starter","Shared genre · three cards",draft.mode==="starter")}</div>${genres}
     <span class="field">Country</span><div class="selector-list">${Object.entries(COUNTRIES).map(([id,c])=>selector("country",id,c.name,c.layers.length-1+" tour stops",draft.country===id)).join("")}</div>
     <span class="field">Vehicle</span><div class="selector-list">${Object.entries(VEHICLES).map(([id,v])=>selector("vehicle",id,v.name,v.mpg+" MPG · "+v.trunk+" slots",draft.vehicle===id)).join("")}</div>
+    <span class="field">Final booking</span><div class="selector-list">${Object.entries(CONTRACTS).map(([id,t])=>selector("contract",id,t.name,"+$"+t.reward+" bonus",draft.contract===id)).join("")}</div>
+    <p class="contract-brief">Entry · ${termsText(CONTRACTS[draft.contract])}<br>Finale · ${showStandard(CONTRACTS[draft.contract])}</p>
     <div class="actions">${btn("launch",ic("flag")+"Book the tour","primary")}${btn("home","Back")}</div></section>
     <aside class="box setup-art"><h3>Starting lineup</h3>${founderPreview(starters)}${lineupBonus(starters)}
     <p class="deck-list"><b>Starting cards</b> ${startingCards(draft.mode).map(id=>CARD_NAMES[id]).join(" · ")}</p>
     ${vanArt(draft.vehicle)}<span class="label">${escapeHtml(c.name)}</span><h3>${v.name}</h3><p>${v.perk}</p>
     <div class="vehicle-stats"><span>${v.mpg} MPG</span><span>${v.speed} MPH</span><span>${v.trunk} trunk slots</span></div><p class="micro">${c.ends}</p></aside></div>`);
 }
-function hud(){return '<div class="hud"><span class="chip">'+ic("cash")+'$'+Math.max(0,run.cash)+'</span><span class="chip">'+ic("crew")+run.crew.length+'/'+run.capacity+'</span>'+btn("inventory",ic("amp")+'Band & gear',"chip")+'</div>';}
+function hud(){return '<div class="hud"><span class="chip">'+ic("cash")+'$'+Math.max(0,run.cash)+'</span><span class="chip">'+run.fans+' fans</span><span class="chip">'+ic("crew")+run.crew.length+'/'+run.capacity+'</span>'+btn("inventory",ic("amp")+'Band & gear',"chip")+'</div>';}
 function heading(title,kicker){return '<div class="topline"><div><span class="label">'+escapeHtml(kicker)+'</span><h1 class="title">'+escapeHtml(title)+'</h1></div>'+hud()+'</div>';}
 function mapDrawing(){
   const c=COUNTRIES[run.country],here=current(run),available=here.links;
-  const paths=run.nodes.flatMap(n=>n.links.map(id=>{const d=run.nodes[id];return '<path class="route-path '+(n.id===here.id?"next":"")+'" d="M'+n.x+' '+n.y+' L'+d.x+' '+d.y+'"/>';})).join("");
+  const paths=run.nodes.flatMap(n=>n.links.map(id=>{const d=run.nodes[id];return '<path class="route-path '+(n.id===here.id&&canTravel(run,id)?"next":"")+'" d="M'+n.x+' '+n.y+' L'+d.x+' '+d.y+'"/>';})).join("");
   const nodes=run.nodes.map(n=>{
-    const next=available.includes(n.id),visited=run.path.includes(n.id),hereNow=n.id===run.pos;
+    const next=available.includes(n.id)&&canTravel(run,n.id),visited=run.path.includes(n.id),hereNow=n.id===run.pos;
     const fill=hereNow?"#9baf7a":next?"#a74725":visited?"#68725c":"#34372e",stroke=hereNow?"#e0edc6":next?"#ff9763":"#777b68";
     return '<g class="map-node '+(next?"available":"")+'" '+(next?'role="button" tabindex="0" data-action="travel" data-id="'+n.id+'" aria-label="Travel to '+n.city+'"':"")+'><title>'+n.city+', '+n.region+' · '+TYPE[n.type][0]+'</title><circle cx="'+n.x+'" cy="'+n.y+'" r="13" fill="'+fill+'" stroke="'+stroke+'" stroke-width="2"/><text class="map-symbol" x="'+n.x+'" y="'+n.y+'">'+TYPE[n.type][1]+'</text><text class="map-label" text-anchor="middle" x="'+n.x+'" y="'+(n.y+29)+'">'+n.abbr+'</text></g>';
   }).join("");
@@ -111,47 +155,72 @@ function mapDrawing(){
 function stopName(n){return n.type==="shop"?SHOPS[n.shop]:TYPE[n.type][0];}
 function mapView(){
   const c=COUNTRIES[run.country],n=current(run);
-  screen("run",line("TOUR MAP",escapeHtml(run.name))+heading(c.name+" tour","Stop "+n.depth+" / "+(c.layers.length-1)+" · "+n.city+", "+n.abbr)+mapDrawing()+'<div class="map-toolbar"><span>★ Home / finale</span><span>♪ Show</span><span>$ Shop</span><span>? Unknown</span></div><div class="desk-head"><h2>Next stops</h2></div><div class="stops">'+n.links.map(id=>{const d=run.nodes[id],t=leg(run,d);return btn("travel",'<span class="label">'+TYPE[d.type][1]+' '+stopName(d)+'</span><strong>'+d.city+', '+d.abbr+'</strong><small>'+d.region+' · '+t.miles+' mi · $'+t.cost+' fuel</small>',"stop","data-id="+id);}).join("")+'</div>'+btn("home",ic("back")+"Main menu"));
+  const stops=n.links.map(id=>{
+    const dest=run.nodes[id],trip=leg(run,dest),locked=!canTravel(run,id);
+    return btn("travel",`<span class="label">${TYPE[dest.type][1]} ${stopName(dest)}</span>
+      <strong>${dest.city}, ${dest.abbr}</strong><small>${dest.region} · ${trip.miles} mi · $${trip.cost} fuel</small>
+      ${locked?'<span class="lock-note">Booking requirements unmet</span>':""}`,"stop","data-id="+id,locked);
+  }).join("");
+  screen("run",line(run.legNumber>1?"FOREVER TOUR":"TOUR MAP",escapeHtml(run.name))+
+    heading(c.name+" tour",`Leg ${run.legNumber} · Stop ${n.depth} / ${run.nodes.at(-1).depth} · ${n.city}, ${n.abbr}`)+contractPanel()+mapDrawing()+
+    '<div class="map-toolbar"><span>★ Home / finale</span><span>♪ Show</span><span>$ Shop</span><span>? Unknown</span></div>'+
+    '<div class="desk-head"><h2>Next stops</h2></div><div class="stops">'+stops+'</div>'+bookingDesk()+btn("home",ic("back")+"Main menu"));
 }
 function vanArt(id){
   return '<div class="vehicle-sprite sprite-'+id+'" role="img" aria-label="'+VEHICLES[id].name+'"></div>';
 }
 function travel(id){
-  if(view!=="run"||run.phase!=="map"||!current(run).links.includes(id))return;
+  if(view!=="run"||!canTravel(run,id))return;
   const d=run.nodes[id],t=leg(run,d);
   screen("travel",line("ON THE ROAD",VEHICLES[run.vehicle].name)+'<section class="panel"><span class="label">'+escapeHtml(current(run).city)+' → '+d.city+'</span><h2>Bound for '+d.region+'</h2><p>'+t.miles+' miles · '+t.hours.toFixed(1)+' hours · $'+t.cost+' fuel</p><div class="travel">'+vanArt(run.vehicle)+'</div></section>');
   travelTimer=setTimeout(()=>{travelTimer=null;arrival(run,id);save();renderRun();},settings.motion?1700:230);
 }
 function renderRun(){
   if(!run)return menu();if(run.phase==="map")return mapView();
-  if(run.phase==="won"||run.phase==="lost")return ending();
-  const n=current(run),header=line("ON TOUR",escapeHtml(run.name))+heading(n.city+", "+n.abbr,stopName(n)+" · "+n.region);
+  if(["encore","won","lost"].includes(run.phase))return ending();
+  const n=current(run),header=line("ON TOUR",escapeHtml(run.name))+heading(n.city+", "+n.abbr,(run.phase==="warmup"?"Warm-up show":stopName(n))+" · "+n.region);
   if(run.phase==="homecoming"){
     screen("run",header+'<section class="panel event"><span class="label">Crew decision</span><h2>Back home</h2><p>'+escapeHtml(run.pendingHome)+' wants to stay in their hometown. A $40 bonus will keep them on the tour.</p><div class="actions">'+btn("keep","Offer $40","primary","",run.cash<40)+btn("leave","Say goodbye")+'</div></section>');return;
   }
   if(run.phase==="result"){
     screen("run",header+'<section class="panel event"><span class="label">Stop complete</span><h2>'+escapeHtml(run.result.title)+'</h2><p>'+escapeHtml(run.result.body)+'</p>'+btn("route","Back to the map "+ic("arrow"),"primary")+'</section>');return;
   }
-  if(n.type==="shop"){
+  if(run.phase==="stop"&&n.type==="shop"){
     screen("run",header+'<section class="panel"><span class="label">Open for business</span><h2>'+SHOPS[n.shop]+'</h2><p>Cash on hand · $'+run.cash+' &nbsp; / &nbsp; Trunk · '+run.cargo.length+'/'+VEHICLES[run.vehicle].trunk+'</p><div class="store-grid">'+STOCK[n.shop].map(id=>{
       const p=PRODUCTS[id],sold=run.stockBought.includes(id);return '<div class="stock"><strong>'+p.name+'</strong><p>'+p.detail+'</p>'+btn("buy",sold?"Sold out":canBuy(run,id)?"Buy · $"+p.price:"Unavailable · $"+p.price,"secondary","data-id="+id,!canBuy(run,id))+'</div>';
     }).join("")+'</div>'+btn("shopdone","Leave shop "+ic("arrow"),"primary")+'</section>');return;
   }
-  if(n.type==="event"){
+  if(run.phase==="stop"&&n.type==="event"){
     const [title,description,choices]=eventData(run);
     const guest=["hitch","session"].includes(n.event)?candidate(run):null;
     const preview=guest?'<div class="recruit-preview">'+musicianCard(guest)+(run.crew.length<6?'<div class="field">With this recruit</div>'+lineupBonus([...run.crew,guest]):"")+'</div>':"";
     screen("run",header+'<section class="panel event"><span class="label">Roadside encounter</span><h2>'+escapeHtml(title)+'</h2><p>'+escapeHtml(description)+'</p>'+preview+'<div class="choices">'+choices.map(([id,t,c,ok])=>btn("choose",escapeHtml(t)+"<small>"+escapeHtml(c)+"</small>","choice-btn","data-id="+id,!ok)).join("")+'</div></section>');return;
   }
-  screen("run",header+'<section class="panel event"><span class="label">'+(n.type==="final"?"Final show":"Tonight’s set")+'</span><h2>Basement Receipt</h2><p>32 seconds · 120 BPM · '+effectText(n.effect)+'</p><div class="entry"><strong>Soundcheck</strong><div class="lineup-keys">'+showLanes(run.crew).map(({label,musician})=>'<span><kbd>'+label+'</kbd> '+escapeHtml(musician.name)+' · '+escapeHtml(musician.role)+' · '+GENRES[musician.genre].name+'</span>').join("")+'</div><p>Press the matching key or tap its lane when a note crosses the white line. Finish with 35% crowd and hit at least 30% of notes.</p></div><div class="entry"><strong>Show cards</strong><p>'+run.cards.map(k=>CARD_NAMES[k]).join(" · ")+' — use the numbered keys or tap a card once per show.</p></div><div class="soundcheck">'+lineupBonus(run.crew)+btn("play",ic("play")+"Start set","primary")+'</div></section>');
+  screen("run",header+'<section class="panel event"><span class="label">'+(run.phase==="warmup"?"Warm-up show":n.type==="final"?"Final show":"Tonight’s set")+'</span><h2>Basement Receipt</h2><p>32 seconds · 120 BPM · '+effectText(n.effect)+'</p><div class="entry"><strong>Soundcheck</strong><div class="lineup-keys">'+showLanes(run.crew).map(({label,musician})=>'<span><kbd>'+label+'</kbd> '+escapeHtml(musician.name)+' · '+escapeHtml(musician.role)+' · '+GENRES[musician.genre].name+'</span>').join("")+'</div><p>Press the matching key or tap its lane when a note crosses the white line. Finish with '+showStandard(showTargets(run))+'.</p></div><div class="entry"><strong>Show cards</strong><p>'+run.cards.map(k=>CARD_NAMES[k]).join(" · ")+' — use the numbered keys or tap a card once per show.</p></div><div class="soundcheck">'+lineupBonus(run.crew)+btn("play",ic("play")+"Start set","primary")+(run.phase==="warmup"?btn("backdesk","Back to booking desk"):"")+'</div></section>');
 }
 function effectText(effect){return {Heckler:"A heckler makes misses cost more crowd energy.","Sprained knee":"A sprained knee shortens your timing window.","House crowd":"The house crowd starts with extra energy."}[effect];}
 function inventory(){
-  if(!run||!["map","result","stop","homecoming"].includes(run.phase))return;
+  if(!run||!["map","result","stop","homecoming","warmup"].includes(run.phase))return;
   const v=VEHICLES[run.vehicle],counts={};run.cargo.forEach(id=>counts[id]=(counts[id]||0)+1);
   screen("inventory",line("BAND & GEAR",escapeHtml(run.name))+'<div class="topline"><h1 class="title">'+escapeHtml(run.name)+'</h1>'+btn("backrun",ic("back")+"Back to stop")+'</div><section class="box"><span class="label">Crew · '+run.crew.length+' / '+run.capacity+' seats</span><h3>Band lineup</h3>'+lineupBonus(run.crew)+'<div class="roster">'+run.crew.map(musicianCard).join("")+'</div><span class="label">'+v.name+' · '+v.mpg+' MPG · '+v.speed+' MPH</span><h3>Trunk · '+run.cargo.length+' / '+v.trunk+'</h3><div class="store-grid">'+(Object.entries(counts).map(([id,count])=>'<div class="stock"><strong>'+PRODUCTS[id].name+' ×'+count+'</strong><p>'+PRODUCTS[id].detail+'</p>'+(['snacks','coffee'].includes(id)?btn("use","Use item","secondary","data-id="+id):"")+'</div>').join("")||'<p>The trunk is empty.</p>')+'</div><span class="label">Show cards</span>'+run.cards.map(id=>'<span class="tag">'+CARD_NAMES[id]+'</span>').join("")+'</section>');
 }
-function ending(){const won=run.phase==="won";screen("ending",line("TOUR REPORT",escapeHtml(run.name))+'<section class="panel ending"><span class="label">'+(won?"Final show complete":"End of the road")+'</span><h2>'+ (won?"You made it across.":run.cash<=0?"Out of tour money.":"Last call.")+'</h2><p>'+escapeHtml(run.result?.body||"The tour has come to an end.")+'</p><div class="hud"><span class="chip">'+run.shows+' shows</span><span class="chip">'+run.miles+' miles</span><span class="chip">$'+Math.max(0,run.cash)+' left</span></div><div class="soundcheck actions">'+btn("new","Book another tour","primary")+btn("home","Main menu")+'</div></section>');}
+function ending(){
+  const encore=run.phase==="encore",lost=run.phase==="lost";
+  const name=COUNTRIES[run.country].name,completed=run.legNumber-(lost?1:0);
+  const next=nextCountry(run),dates=routeLayers(next,run.legNumber+1).length-1;
+  const title=encore?"Headliner contract complete":lost?"End of the road":"Tour complete";
+  const actions=encore
+    ?btn("international","Go international · Forever mode","primary")+btn("retire","End tour")+btn("home","Main menu")
+    :btn("new","Book another tour","primary")+btn("home","Main menu");
+  screen("ending",line("TOUR REPORT",escapeHtml(run.name))+`<section class="panel ending">
+    <span class="label">Leg ${run.legNumber} · ${name}</span><h2>${title}</h2>
+    <p>${escapeHtml(run.result?.body||"The tour has ended.")}</p>
+    <div class="hud"><span class="chip">${completed} legs complete</span><span class="chip">${run.fans} fans</span>
+    <span class="chip">${run.shows} shows</span><span class="chip">${run.miles} miles</span>
+    <span class="chip">$${Math.max(0,run.cash)} left</span></div>
+    ${encore?`<p>Call it here, or take the band to ${COUNTRIES[next].name} for ${dates} stops and a new contract.</p>`:""}
+    <div class="soundcheck actions">${actions}</div></section>`);
+}
 
 function showLanes(band){
   const drummer=band.find(m=>m.role==="Drums");
@@ -171,7 +240,7 @@ function laneButtons(lanes){
   }).join("");
 }
 function playSet(practice){
-  if(live||(!practice&&(run?.phase!=="stop"||!["show","final"].includes(current(run).type))))return;
+  if(live||(!practice&&run?.phase!=="warmup"&&(run?.phase!=="stop"||!["show","final"].includes(current(run).type))))return;
   const activeTour=run&&!["won","lost"].includes(run.phase);
   const band=practice&&!activeTour?[0,1,2].map(i=>member(i)):run.crew;
   const lanes=showLanes(band),effect=practice?"House crowd":current(run).effect;
@@ -238,7 +307,7 @@ function finishSet(){const s=live;if(!s)return;discardSet();if(modal.open)modal.
 }
 function settingsDialog(){if(live)pauseSet();dialog("Settings",'<div class="settings-row"><label for="volume">Volume <span id="volume-value">'+settings.volume+'%</span></label><input class="slider" id="volume" type="range" min="0" max="100" value="'+settings.volume+'"></div><div class="settings-row between"><span>Game sound</span>'+btn("pref-sound",settings.sound?"On":"Off")+'</div><div class="settings-row between"><span>Travel animation</span>'+btn("motion",settings.motion?"On":"Off")+'</div><p class="note">Preferences are saved on this device.</p>');}
 function closeModal(){modal.close();if(live&&live.paused)startPlayback();}
-function begin(){run=newRun(draft.name,draft.country,draft.vehicle,draft.mode,draft.genre,draft.founders);save();renderRun();}
+function begin(){run=newRun(draft.name,draft.country,draft.vehicle,draft.mode,draft.genre,draft.founders,draft.contract);save();renderRun();}
 function action(name,id){
   switch(name){
     case "sound":settings.sound=!settings.sound;prefs();break;
@@ -247,8 +316,16 @@ function action(name,id){
     case "motion":settings.motion=!settings.motion;prefs();settingsDialog();break;
     case "close":closeModal();break;
     case "home":if(view==="travel"){toast("Arriving at the next stop…");break;}if(live){pauseMenu();break;}menu();break;
-    case "new":draft={name:"Dead Air Club",country:"US",vehicle:"van",mode:"normal",genre:"punk",founders:rollFounders()};setup();break;
+    case "new":draft={name:"Dead Air Club",country:"US",vehicle:"van",mode:"normal",genre:"punk",contract:"club",founders:rollFounders()};setup();break;
     case "mode":draft.mode=id;setup();break;
+    case "contract":draft.contract=id;setup();break;
+    case "warmup":if(startWarmup(run)){save();renderRun();}break;
+    case "backdesk":if(run.phase==="warmup"){run.phase="map";save();renderRun();}break;
+    case "hire":if(hireDrummer(run,id===undefined?-1:Number(id))){save();renderRun();}break;
+    case "supply":if(stockStrings(run,id===undefined?-1:Number(id))){save();renderRun();}break;
+    case "international":internationalOffer();break;
+    case "cross":if(goInternational(run,id)){modal.close();save();renderRun();}break;
+    case "retire":if(run.phase==="encore"){run.phase="won";save();renderRun();}break;
     case "genre":draft.genre=id;setup();break;
     case "country":draft.country=id;setup();break;
     case "vehicle":draft.vehicle=id;setup();break;
