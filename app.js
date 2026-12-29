@@ -23,8 +23,9 @@ const ic=(name)=>'<svg class="ico" aria-hidden="true" viewBox="0 0 24 24">'+(sha
 const btn=(action,label,kind="secondary",extra="",disabled=false)=>'<button class="'+kind+'" data-action="'+action+'" '+extra+(disabled?" disabled":"")+'>'+label+'</button>';
 function getStored(k){try{return JSON.parse(localStorage.getItem(k));}catch{return null;}}
 let settings=Object.assign({sound:true,volume:75,motion:true},getStored(PREF)||{});
-let run=getStored(SAVE),view="menu",draft={name:"Dead Air Club",country:"US",vehicle:"van"},live=null,travelTimer=null,toastTimer;
+let run=getStored(SAVE),view="menu",draft=null,live=null,travelTimer=null,toastTimer;
 if(!run||run.version!==1||!COUNTRIES[run.country]||!VEHICLES[run.vehicle]||!Array.isArray(run.nodes)||!run.nodes[run.pos]||!Array.isArray(run.crew))run=null;
+if(run)restoreGenres(run);
 function save(){try{localStorage.setItem(SAVE,JSON.stringify(run));document.querySelector("#save-status").textContent="CHECKPOINT SAVED";}catch{document.querySelector("#save-status").textContent="SAVE UNAVAILABLE";toast("Browser storage is unavailable. This run lasts for this session.");}}
 function prefs(){try{localStorage.setItem(PREF,JSON.stringify(settings));}catch{}soundUI();}
 function soundUI(){const b=document.querySelector("#sound");b.innerHTML=ic(settings.sound?"sound":"mute")+"<span>SOUND "+(settings.sound?"ON":"OFF")+"</span>";b.setAttribute("aria-pressed",settings.sound);if(live){live.audio.muted=!settings.sound;live.audio.volume=settings.volume/100;}document.body.classList.toggle("still",!settings.motion);}
@@ -45,17 +46,55 @@ function menu(){
 }
 const guideEntries={
   route:[["Choose a country","Cross the United States or Canada. Orange routes lead to the stops you can reach next. Each drive spends cash and stamina. The vehicle’s mileage sets your fuel bill."],["Read the map","♪ Live shows pay the bills. $ Shops offer supplies and upgrades. ? Stops reveal an event with a choice. ★ Marks the final venue."],["Keep a checkpoint","Your browser saves at stops and on either side of events. Leaving during a drive returns to your departure point. Leaving a show returns to soundcheck."],["Finish the tour","Keep your cash above zero and play a successful final show."]],
-  gear:[["Build a lineup","Start with three musicians and three seats. Seat conversions and roadside benches raise the limit to six. Pick up players on the road and decide whether to pay their hometown bonus."],["Know your crew","Talent widens the hit window. Stamina helps the band bring the crowd in on hits. Charisma improves your cut of the door. A failed set can cost a bandmate."],["Pack the trunk","Tires fix flats. Gas vouchers reduce your next fare. Use coffee and trail mix in Band & gear to restore stamina. The gas station, music store and Walmart stock different items."]],
-  shows:[["Play the beat","Hit W, A, S, D or Space when the note reaches the white line in its lane. On touchscreens, tap the lane. An early or late hit costs crowd energy."],["Work the crowd","Finish with at least 35% crowd and hit 30% of the notes to get paid. Hecklers punish misses. A sprained knee narrows the timing window."],["Play a card","Press 1–3 or tap a card. Power ballad lifts the crowd instantly. Find more cards in music stores. Each card refreshes for the next show."]]
+  gear:[["Build a lineup","Start with three musicians and three seats. Seat conversions and roadside benches raise the limit to six. Pick up players on the road and decide whether to pay their hometown bonus."],["Know your crew","Talent widens the hit window. Stamina helps the band bring the crowd in on hits. Charisma improves your cut of the door. A failed set can cost a bandmate."],["Lineup bonuses","Two or more musicians sharing one genre get In Sync and open shows with +10 crowd. An exact half-and-half split between two genres gets Genre Bender and +0.6 crowd per hit."],["Local music scenes","Genre bookings pay more and cost less stamina when you bring a local favorite. A lesson changes one musician’s genre, portrait and traits."],["Pack the trunk","Tires fix flats. Gas vouchers reduce your next fare. Use coffee and trail mix in Band & gear to restore stamina. The gas station, music store and Walmart stock different items."]],
+  shows:[["Play the beat","Each bandmate gets one lane. Match the letter keys from left to right along the home row. With a drummer, use Space for the drum lane. Hit the key as its note crosses the white line. On touchscreens, tap the lane. An early or late hit costs crowd energy."],["Work the crowd","Finish with at least 35% crowd and hit 30% of the notes to get paid. Hecklers punish misses. A sprained knee narrows the timing window."],["Play a card","Press 1–3 or tap a card. Power ballad lifts the crowd instantly. Find more cards in music stores. Each card refreshes for the next show."]]
 };
 function guide(tab){
   const tabs=[["route","The route"],["gear","Band & gear"],["shows","Playing shows"]];
   dialog("Tour handbook",'<div class="tabs">'+tabs.map(([id,t])=>btn("guide",t,id===tab?"active":"","data-id="+id)).join("")+'</div>'+guideEntries[tab].map(([t,d])=>'<div class="entry"><strong>'+t+'</strong><p>'+d+'</p></div>').join("")+(tab==="shows"?'<div class="soundcheck">'+btn("practice",ic("play")+"Play a practice set","primary")+'</div>':""));
 }
+function portrait(m){
+  const index=musicianIndex(m);
+  return `<span aria-hidden="true" class="portrait" style="background-image:url('assets/portraits/${m.genre}.jpg');background-position:${(index%4)*100/3}% ${Math.floor(index/4)*100}%"></span>`;
+}
+function lineupBonus(band){
+  const bonus=chemistry(band);
+  return `<div class="lineup-bonus"><strong>${bonus.name}</strong> <span>${bonus.detail}</span></div>`;
+}
+function musicianCard(m){
+  const genre=GENRES[m.genre];
+  const home=m.home!=null?'<small>Home · '+escapeHtml(run.nodes[m.home].city)+'</small>':"";
+  return `<article class="member">
+    ${portrait(m)}<div class="member-details"><span class="label">${genre.name}</span>
+    <strong>${escapeHtml(m.name)}</strong><small>${escapeHtml(m.role)}</small>
+    <span class="stat">Talent <b>${m.talent}/5</b></span>
+    <span class="stat">Stamina <b>${m.stamina}/${m.maxStamina}</b></span>
+    <span class="stat">Charisma <b>${m.charisma}/5</b></span>${home}
+    <div class="traits"><span>${genre.perk}</span><span>${genre.drawback}</span></div></div></article>`;
+}
+function founderPreview(band){
+  return '<div class="founders">'+band.map(m=>`<div>${portrait(m)}<strong>${escapeHtml(m.name)}</strong><small>${GENRES[m.genre].name} · ${m.role}</small></div>`).join("")+'</div>';
+}
 function setup(){
   const c=COUNTRIES[draft.country],v=VEHICLES[draft.vehicle];
   const selector=(action,id,name,info,selected)=>btn(action,"<b>"+name+"</b><small>"+info+"</small>","selector"+(selected?" selected":""),'data-id="'+id+'" aria-pressed="'+selected+'"');
-  screen("setup",line("TOUR HQ","NEW TOUR")+'<div class="setup"><section class="panel"><span class="label">Booking sheet</span><h2>Start a tour</h2><p class="sub">Give the band a name, pick a route and load the van.</p><label class="field">Band name<input id="band-name" maxlength="32" value="'+escapeHtml(draft.name)+'"></label><span class="field">Country</span><div class="selector-list">'+Object.entries(COUNTRIES).map(([id,c])=>selector("country",id,c.name,c.layers.length-1+" tour stops",draft.country===id)).join("")+'</div><span class="field">Vehicle</span><div class="selector-list">'+Object.entries(VEHICLES).map(([id,v])=>selector("vehicle",id,v.name,v.mpg+" MPG · "+v.trunk+" slots",draft.vehicle===id)).join("")+'</div><div class="actions">'+btn("launch",ic("flag")+"Book the tour","primary")+btn("home","Back")+'</div></section><aside class="box setup-art">'+vanArt(draft.vehicle)+'<span class="label">'+escapeHtml(c.name)+'</span><h3>'+v.name+'</h3><p>'+v.perk+'</p><div class="vehicle-stats"><span>'+v.mpg+' MPG</span><span>'+v.speed+' MPH</span><span>'+v.trunk+' trunk slots</span></div><p class="micro">'+c.ends+'</p></aside></div>');
+  const starters=startingCrew(draft.mode,draft.genre,draft.founders);
+  const genres=draft.mode==="starter"?'<span class="field">Starting genre</span><div class="tabs">'+GENRE_IDS.map(id=>
+    btn("genre",GENRES[id].name,draft.genre===id?"active":"","data-id="+id+' aria-pressed="'+(draft.genre===id)+'"')
+  ).join("")+'</div><p class="genre-tradeoff">'+GENRES[draft.genre].perk+' · '+GENRES[draft.genre].drawback+'</p>':"";
+  screen("setup",line("TOUR HQ","NEW TOUR")+`<div class="setup"><section class="panel">
+    <span class="label">Booking sheet</span><h2>Start a tour</h2><p class="sub">Pick your lineup, route and ride.</p>
+    <label class="field">Band name<input id="band-name" maxlength="32" value="${escapeHtml(draft.name)}"></label>
+    <span class="field">Tour mode</span><div class="selector-list">
+    ${selector("mode","normal","Normal","Random trio · one card",draft.mode==="normal")}
+    ${selector("mode","starter","Starter","Shared genre · three cards",draft.mode==="starter")}</div>${genres}
+    <span class="field">Country</span><div class="selector-list">${Object.entries(COUNTRIES).map(([id,c])=>selector("country",id,c.name,c.layers.length-1+" tour stops",draft.country===id)).join("")}</div>
+    <span class="field">Vehicle</span><div class="selector-list">${Object.entries(VEHICLES).map(([id,v])=>selector("vehicle",id,v.name,v.mpg+" MPG · "+v.trunk+" slots",draft.vehicle===id)).join("")}</div>
+    <div class="actions">${btn("launch",ic("flag")+"Book the tour","primary")}${btn("home","Back")}</div></section>
+    <aside class="box setup-art"><h3>Starting lineup</h3>${founderPreview(starters)}${lineupBonus(starters)}
+    <p class="deck-list"><b>Starting cards</b> ${startingCards(draft.mode).map(id=>CARD_NAMES[id]).join(" · ")}</p>
+    ${vanArt(draft.vehicle)}<span class="label">${escapeHtml(c.name)}</span><h3>${v.name}</h3><p>${v.perk}</p>
+    <div class="vehicle-stats"><span>${v.mpg} MPG</span><span>${v.speed} MPH</span><span>${v.trunk} trunk slots</span></div><p class="micro">${c.ends}</p></aside></div>`);
 }
 function hud(){return '<div class="hud"><span class="chip">'+ic("cash")+'$'+Math.max(0,run.cash)+'</span><span class="chip">'+ic("crew")+run.crew.length+'/'+run.capacity+'</span>'+btn("inventory",ic("amp")+'Band & gear',"chip")+'</div>';}
 function heading(title,kicker){return '<div class="topline"><div><span class="label">'+escapeHtml(kicker)+'</span><h1 class="title">'+escapeHtml(title)+'</h1></div>'+hud()+'</div>';}
@@ -100,34 +139,56 @@ function renderRun(){
   }
   if(n.type==="event"){
     const [title,description,choices]=eventData(run);
-    screen("run",header+'<section class="panel event"><span class="label">Roadside encounter</span><h2>'+escapeHtml(title)+'</h2><p>'+escapeHtml(description)+'</p><div class="choices">'+choices.map(([id,t,c,ok])=>btn("choose",escapeHtml(t)+"<small>"+escapeHtml(c)+"</small>","choice-btn","data-id="+id,!ok)).join("")+'</div></section>');return;
+    const guest=["hitch","session"].includes(n.event)?candidate(run):null;
+    const preview=guest?'<div class="recruit-preview">'+musicianCard(guest)+(run.crew.length<6?'<div class="field">With this recruit</div>'+lineupBonus([...run.crew,guest]):"")+'</div>':"";
+    screen("run",header+'<section class="panel event"><span class="label">Roadside encounter</span><h2>'+escapeHtml(title)+'</h2><p>'+escapeHtml(description)+'</p>'+preview+'<div class="choices">'+choices.map(([id,t,c,ok])=>btn("choose",escapeHtml(t)+"<small>"+escapeHtml(c)+"</small>","choice-btn","data-id="+id,!ok)).join("")+'</div></section>');return;
   }
-  screen("run",header+'<section class="panel event"><span class="label">'+(n.type==="final"?"Final show":"Tonight’s set")+'</span><h2>Basement Receipt</h2><p>32 seconds · 120 BPM · '+effectText(n.effect)+'</p><div class="entry"><strong>Soundcheck</strong><p>Hit W, A, S, D and Space on the white line. Tap lanes on mobile. Finish with 35% crowd and hit at least 30% of notes.</p></div><div class="entry"><strong>Show cards</strong><p>'+run.cards.map(k=>CARD_NAMES[k]).join(" · ")+' — use the numbered keys or tap a card once per show.</p></div><div class="soundcheck">'+btn("play",ic("play")+"Start set","primary")+'</div></section>');
+  screen("run",header+'<section class="panel event"><span class="label">'+(n.type==="final"?"Final show":"Tonight’s set")+'</span><h2>Basement Receipt</h2><p>32 seconds · 120 BPM · '+effectText(n.effect)+'</p><div class="entry"><strong>Soundcheck</strong><div class="lineup-keys">'+showLanes(run.crew).map(({label,musician})=>'<span><kbd>'+label+'</kbd> '+escapeHtml(musician.name)+' · '+escapeHtml(musician.role)+' · '+GENRES[musician.genre].name+'</span>').join("")+'</div><p>Press the matching key or tap its lane when a note crosses the white line. Finish with 35% crowd and hit at least 30% of notes.</p></div><div class="entry"><strong>Show cards</strong><p>'+run.cards.map(k=>CARD_NAMES[k]).join(" · ")+' — use the numbered keys or tap a card once per show.</p></div><div class="soundcheck">'+lineupBonus(run.crew)+btn("play",ic("play")+"Start set","primary")+'</div></section>');
 }
 function effectText(effect){return {Heckler:"A heckler makes misses cost more crowd energy.","Sprained knee":"A sprained knee shortens your timing window.","House crowd":"The house crowd starts with extra energy."}[effect];}
 function inventory(){
   if(!run||!["map","result","stop","homecoming"].includes(run.phase))return;
   const v=VEHICLES[run.vehicle],counts={};run.cargo.forEach(id=>counts[id]=(counts[id]||0)+1);
-  screen("inventory",line("BAND & GEAR",escapeHtml(run.name))+'<div class="topline"><h1 class="title">'+escapeHtml(run.name)+'</h1>'+btn("backrun",ic("back")+"Back to stop")+'</div><section class="box"><span class="label">Crew · '+run.crew.length+' / '+run.capacity+' seats</span><h3>Band lineup</h3><div class="roster">'+run.crew.map(m=>'<article class="member"><strong>'+m.name+'</strong><small>'+m.role+'</small><span class="stat">Talent <strong>'+m.talent+'/5</strong></span><span class="stat">Stamina <strong>'+m.stamina+'/'+m.maxStamina+'</strong></span><span class="stat">Charisma <strong>'+m.charisma+'/5</strong></span>'+(m.home!=null?'<small>Home · '+run.nodes[m.home].city+'</small>':"")+'</article>').join("")+'</div><span class="label">'+v.name+' · '+v.mpg+' MPG · '+v.speed+' MPH</span><h3>Trunk · '+run.cargo.length+' / '+v.trunk+'</h3><div class="store-grid">'+(Object.entries(counts).map(([id,count])=>'<div class="stock"><strong>'+PRODUCTS[id].name+' ×'+count+'</strong><p>'+PRODUCTS[id].detail+'</p>'+(['snacks','coffee'].includes(id)?btn("use","Use item","secondary","data-id="+id):"")+'</div>').join("")||'<p>The trunk is empty.</p>')+'</div><span class="label">Show cards</span>'+run.cards.map(id=>'<span class="tag">'+CARD_NAMES[id]+'</span>').join("")+'</section>');
+  screen("inventory",line("BAND & GEAR",escapeHtml(run.name))+'<div class="topline"><h1 class="title">'+escapeHtml(run.name)+'</h1>'+btn("backrun",ic("back")+"Back to stop")+'</div><section class="box"><span class="label">Crew · '+run.crew.length+' / '+run.capacity+' seats</span><h3>Band lineup</h3>'+lineupBonus(run.crew)+'<div class="roster">'+run.crew.map(musicianCard).join("")+'</div><span class="label">'+v.name+' · '+v.mpg+' MPG · '+v.speed+' MPH</span><h3>Trunk · '+run.cargo.length+' / '+v.trunk+'</h3><div class="store-grid">'+(Object.entries(counts).map(([id,count])=>'<div class="stock"><strong>'+PRODUCTS[id].name+' ×'+count+'</strong><p>'+PRODUCTS[id].detail+'</p>'+(['snacks','coffee'].includes(id)?btn("use","Use item","secondary","data-id="+id):"")+'</div>').join("")||'<p>The trunk is empty.</p>')+'</div><span class="label">Show cards</span>'+run.cards.map(id=>'<span class="tag">'+CARD_NAMES[id]+'</span>').join("")+'</section>');
 }
 function ending(){const won=run.phase==="won";screen("ending",line("TOUR REPORT",escapeHtml(run.name))+'<section class="panel ending"><span class="label">'+(won?"Final show complete":"End of the road")+'</span><h2>'+ (won?"You made it across.":run.cash<=0?"Out of tour money.":"Last call.")+'</h2><p>'+escapeHtml(run.result?.body||"The tour has come to an end.")+'</p><div class="hud"><span class="chip">'+run.shows+' shows</span><span class="chip">'+run.miles+' miles</span><span class="chip">$'+Math.max(0,run.cash)+' left</span></div><div class="soundcheck actions">'+btn("new","Book another tour","primary")+btn("home","Main menu")+'</div></section>');}
 
-const laneKeys=["w","a","s","d"," "],laneNames=["W","A","S","D","SPACE"];
+function showLanes(band){
+  const drummer=band.find(m=>m.role==="Drums");
+  const lanes=band.filter(m=>m!==drummer).map((musician,i)=>{
+    const key="asdfgh"[i];
+    return {musician,key,label:key.toUpperCase()};
+  });
+  if(drummer)lanes.push({musician:drummer,key:" ",label:"Space"});
+  return lanes;
+}
+function laneButtons(lanes){
+  return lanes.map(({musician,key,label},i)=>{
+    const name=escapeHtml(musician.name),role=escapeHtml(musician.role);
+    return `<button class="lane${key===" "?" drum-lane":""}" data-lane="${i}" aria-label="${name}, ${role}, ${label}">
+      <span class="lane-heading">${portrait(musician)}<strong>${role}</strong><small>${name.split(" ")[0]}</small></span>
+      <kbd>${label}</kbd></button>`;
+  }).join("");
+}
 function playSet(practice){
   if(live||(!practice&&(run?.phase!=="stop"||!["show","final"].includes(current(run).type))))return;
-  const band=practice?[0,1,2].map(member):run.crew,effect=practice?"House crowd":current(run).effect;
+  const activeTour=run&&!["won","lost"].includes(run.phase);
+  const band=practice&&!activeTour?[0,1,2].map(i=>member(i)):run.crew;
+  const lanes=showLanes(band),effect=practice?"House crowd":current(run).effect;
+  const bonus=chemistry(band);
   const avg=key=>band.reduce((s,m)=>s+m[key],0)/band.length;
   const talent=avg("talent")+(!practice&&run.cargo.includes("strings")?1:0);
-  const chart=[],laneOrder=shuffled([0,1,2,3,4]);let last=-1;
+  const chart=[],indices=lanes.map((_,i)=>i);
+  let upcoming=[];
   for(let beat=3;beat<=61;beat++){
     if(beat%8===7)continue;
-    const lane=beat%4===0?laneOrder[beat%5]:pick(laneOrder.filter(i=>i!==last));
-    chart.push({time:beat*.5+.005,lane,done:false,el:null});last=lane;
+    if(!upcoming.length)upcoming=shuffled(indices);
+    chart.push({time:beat*.5+.005,lane:upcoming.pop(),done:false,el:null});
   }
   const audio=new Audio("assets/basement-receipt.wav");audio.preload="auto";audio.volume=settings.volume/100;audio.muted=!settings.sound;
   const cards=practice?["ballad","shield","chant"]:[...run.cards];
-  live={practice,audio,chart,cards,used:[],hits:0,combo:0,crowd:effect==="House crowd"?52:42,effect,window:.121+talent*.01-(effect==="Sprained knee" ? .035 : 0),gain:1.3+avg("stamina")*.18,boost:0,shieldUntil:0,paused:false,ready:false,raf:0};
-  screen("live",line(practice?"PRACTICE SET":"LIVE SHOW",practice?"SOUNDCHECK":escapeHtml(run.name))+'<div class="topline"><div><span class="label">'+(practice?"Rehearsal room":escapeHtml(current(run).city))+'</span><h1 class="title">Basement Receipt</h1></div>'+btn("pause","Pause set")+'</div><div class="show-grid"><div class="stage" aria-label="Rhythm lanes">'+laneNames.map((n,i)=>'<button class="lane" data-lane="'+i+'" aria-label="Play '+n+'"><kbd>'+n+'</kbd></button>').join("")+'</div><aside class="box"><span class="label">Crowd meter</span><h2 id="crowd">0%</h2><div class="meter"><i id="crowd-bar"></i></div><div class="between"><span class="chip" id="combo">0 combo</span><span class="micro" id="clock">0:32</span></div><p id="judgment" aria-live="off">Get ready…</p><div class="entry"><strong>'+effect+'</strong><p>'+effectText(effect)+'</p></div><div class="entry"><strong>Show cards</strong><p>Tap a card or press its number.</p></div><div class="show-cards">'+cards.map((id,i)=>btn("card",(i+1)+" · "+CARD_NAMES[id],"secondary",'id="card-'+id+'" data-id="'+id+'"')).join("")+'</div></aside></div>');
+  live={practice,audio,lanes,chart,cards,used:[],hits:0,combo:0,crowd:(effect==="House crowd"?52:42)+bonus.opening,effect,window:.121+talent*.01-(effect==="Sprained knee" ? .035 : 0),gain:1.3+avg("stamina")*.18+bonus.hit,boost:0,shieldUntil:0,paused:false,ready:false,raf:0};
+  screen("live",line(practice?"PRACTICE SET":"LIVE SHOW",practice?"SOUNDCHECK":escapeHtml(run.name))+'<div class="topline"><div><span class="label">'+(practice?"Rehearsal room":escapeHtml(current(run).city))+'</span><h1 class="title">Basement Receipt</h1></div>'+btn("pause","Pause set")+'</div><div class="show-grid"><div class="stage" aria-label="Rhythm lanes">'+laneButtons(lanes)+'</div><aside class="box"><span class="label">Crowd meter</span><h2 id="crowd">0%</h2><div class="meter"><i id="crowd-bar"></i></div><div class="between"><span class="chip" id="combo">0 combo</span><span class="micro" id="clock">0:32</span></div><p id="judgment" aria-live="off">Get ready…</p><div class="entry"><strong>'+effect+'</strong><p>'+effectText(effect)+'</p></div><div class="entry"><strong>Show cards</strong><p>Tap a card or press its number.</p></div><div class="show-cards">'+cards.map((id,i)=>btn("card",(i+1)+" · "+CARD_NAMES[id],"secondary",'id="card-'+id+'" data-id="'+id+'"')).join("")+'</div></aside></div>');
   const session=live;
   audio.addEventListener("error",()=>{if(live!==session)return;pauseSet();dialog("Audio unavailable","<p>The show track could not be loaded. Return to the checkpoint and try again.</p>"+btn("quitset","Leave set","primary"));},{once:true});
   audio.addEventListener("ended",()=>{if(live===session)finishSet();},{once:true});
@@ -139,14 +200,15 @@ function pauseMenu(){if(!live)return;pauseSet();dialog("Set paused",'<div class=
 function updateScore(){if(!live)return;document.querySelector("#crowd").textContent=Math.round(live.crowd)+"%";document.querySelector("#crowd-bar").style.width=live.crowd+"%";document.querySelector("#combo").textContent=live.combo+" combo";}
 function adjust(n){live.crowd=Math.min(100,Math.max(0,live.crowd+n));}
 function judge(msg){document.querySelector("#judgment").textContent=msg;updateScore();}
-function timing(){return live.window+(live.shieldUntil>live.audio.currentTime ? .08 : 0);}
+function timing(lane){return live.window+(GENRES[live.lanes[lane].musician.genre].window||0)+(live.shieldUntil>live.audio.currentTime ? .08 : 0);}
 function frame(){
   const s=live;if(!s||s.paused)return;
   const t=s.audio.currentTime,lanes=main.querySelectorAll(".lane");
   for(const n of s.chart){
     if(n.done||n.time-t>1.5)continue;
-    if(t-n.time>timing()){
-      n.done=true;n.el?.remove();s.combo=0;adjust(s.effect==="Heckler"?-4:-2.6);judge("Miss");continue;
+    if(t-n.time>timing(n.lane)){
+      const penalty=GENRES[s.lanes[n.lane].musician.genre].miss||0;
+      n.done=true;n.el?.remove();s.combo=0;adjust((s.effect==="Heckler"?-4:-2.6)-penalty);judge("Miss");continue;
     }
     if(!n.el){n.el=document.createElement("i");n.el.className="beat";lanes[n.lane].append(n.el);}
     n.el.style.bottom=(15+(n.time-t)*85/1.5)+"%";
@@ -158,10 +220,12 @@ function hit(lane){
   const s=live;if(!s||!s.ready||s.paused||modal.open)return;
   const time=s.audio.currentTime,el=main.querySelector('[data-lane="'+lane+'"]');
   el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),100);
-  const target=s.chart.filter(n=>!n.done&&n.lane===lane&&Math.abs(n.time-time)<=timing()).sort((a,b)=>Math.abs(a.time-time)-Math.abs(b.time-time))[0];
+  const target=s.chart.filter(n=>!n.done&&n.lane===lane&&Math.abs(n.time-time)<=timing(lane)).sort((a,b)=>Math.abs(a.time-time)-Math.abs(b.time-time))[0];
   if(!target){s.combo=0;adjust(-1.8);judge("Off beat");return;}
   target.done=true;target.el?.remove();s.hits++;s.combo++;const perfect=Math.abs(time-target.time)<.075;
-  adjust((s.gain+(perfect ? .6 : 0))*(s.boost>0?2:1));s.boost=Math.max(0,s.boost-1);judge(perfect?"Perfect!":"On beat");
+  const genre=GENRES[s.lanes[lane].musician.genre];
+  const gain=s.gain+(genre.hit||0)+(perfect ? .6+(genre.perfect||0) : (genre.ordinary||0));
+  adjust(gain*(s.boost>0?2:1));s.boost=Math.max(0,s.boost-1);judge(perfect?"Perfect!":"On beat");
 }
 function useCard(id){const s=live;if(!s||!s.ready||s.paused||!s.cards.includes(id)||s.used.includes(id))return;
   s.used.push(id);if(id==="ballad")adjust(22);if(id==="shield")s.shieldUntil=s.audio.currentTime+8;if(id==="chant")s.boost=5;
@@ -174,7 +238,7 @@ function finishSet(){const s=live;if(!s)return;discardSet();if(modal.open)modal.
 }
 function settingsDialog(){if(live)pauseSet();dialog("Settings",'<div class="settings-row"><label for="volume">Volume <span id="volume-value">'+settings.volume+'%</span></label><input class="slider" id="volume" type="range" min="0" max="100" value="'+settings.volume+'"></div><div class="settings-row between"><span>Game sound</span>'+btn("pref-sound",settings.sound?"On":"Off")+'</div><div class="settings-row between"><span>Travel animation</span>'+btn("motion",settings.motion?"On":"Off")+'</div><p class="note">Preferences are saved on this device.</p>');}
 function closeModal(){modal.close();if(live&&live.paused)startPlayback();}
-function begin(){run=newRun(draft.name,draft.country,draft.vehicle);save();renderRun();}
+function begin(){run=newRun(draft.name,draft.country,draft.vehicle,draft.mode,draft.genre,draft.founders);save();renderRun();}
 function action(name,id){
   switch(name){
     case "sound":settings.sound=!settings.sound;prefs();break;
@@ -183,7 +247,9 @@ function action(name,id){
     case "motion":settings.motion=!settings.motion;prefs();settingsDialog();break;
     case "close":closeModal();break;
     case "home":if(view==="travel"){toast("Arriving at the next stop…");break;}if(live){pauseMenu();break;}menu();break;
-    case "new":draft={name:"Dead Air Club",country:"US",vehicle:"van"};setup();break;
+    case "new":draft={name:"Dead Air Club",country:"US",vehicle:"van",mode:"normal",genre:"punk",founders:rollFounders()};setup();break;
+    case "mode":draft.mode=id;setup();break;
+    case "genre":draft.genre=id;setup();break;
     case "country":draft.country=id;setup();break;
     case "vehicle":draft.vehicle=id;setup();break;
     case "launch":if(run&&!["won","lost"].includes(run.phase))dialog("Replace checkpoint?",'<p>Booking this tour replaces the saved run for '+escapeHtml(run.name)+'.</p><div class="actions">'+btn("replace","Replace & start","primary")+btn("close","Keep checkpoint")+'</div>');else begin();break;
@@ -211,7 +277,8 @@ document.addEventListener("pointerdown",e=>{const el=e.target.closest("[data-lan
 document.addEventListener("input",e=>{if(e.target.id==="band-name")draft.name=e.target.value;if(e.target.id==="volume"){settings.volume=Number(e.target.value);document.querySelector("#volume-value").textContent=settings.volume+"%";prefs();}});
 document.addEventListener("keydown",e=>{
   if(live&&!modal.open){const key=e.key.toLowerCase();
-    if(laneKeys.includes(key)){e.preventDefault();if(!e.repeat)hit(laneKeys.indexOf(key));return;}
+    const lane=live.lanes.findIndex(binding=>binding.key===key);
+    if(lane>=0){e.preventDefault();if(!e.repeat)hit(lane);return;}
     if(["1","2","3"].includes(key)){e.preventDefault();if(!e.repeat)useCard(live.cards[Number(key)-1]);return;}
     if(key==="escape"){e.preventDefault();pauseMenu();return;}
   }
