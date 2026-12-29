@@ -1034,13 +1034,66 @@ dialog::backdrop {
   overflow:hidden;
   background:linear-gradient(#171816,#2d2e27);
   border:1px solid var(--line);
+  isolation:isolate;
 }
 
+.show-backdrop,.crowd-room,.crowd-front {
+  position:absolute;
+  pointer-events:none;
+}
+.show-backdrop {
+  inset:0;
+  z-index:-1;
+  overflow:hidden;
+}
+.crowd-room {
+  inset:-4%;
+  background:linear-gradient(#16151044,#16151000 50%,#16151055),url("assets/show-crowd.png") center/cover;
+  animation:room-sway 7s ease-in-out infinite alternate;
+}
+.crowd-front {
+  left:0;
+  right:0;
+  bottom:-7%;
+  height:53%;
+  opacity:.94;
+}
+.crowd-cluster {
+  position:absolute;
+  bottom:0;
+  width:20%;
+  height:100%;
+  background-image:url("assets/show-crowd-front.png");
+  background-size:600% 100%;
+  background-repeat:no-repeat;
+  transform-origin:center bottom;
+  animation:crowd-bounce calc(var(--crowd-beat,.5s)*2) ease-in-out infinite alternate;
+  will-change:transform;
+}
+@keyframes room-sway {
+  from {transform:translate3d(-.6%,0,0) scale(1.01)}
+  to {transform:translate3d(.6%,-.6%,0) scale(1.025)}
+}
+@keyframes crowd-bounce {
+  from {transform:translate3d(0,0,0) rotate(calc(var(--sway)*-.6deg))}
+  to {transform:translate3d(calc(var(--sway)*3px),calc(var(--crowd-lift,5px)*-1),0) rotate(calc(var(--sway)*1deg))}
+}
+.stage.is-paused .crowd-room,.stage.is-paused .crowd-cluster {
+  animation-play-state:paused;
+}
+.still .crowd-room,.still .crowd-cluster {
+  animation:none;
+}
+@media(prefers-reduced-motion:reduce) {
+  .crowd-room,.crowd-cluster {animation:none}
+}
 .lane {
   position:relative;
   border-right:1px solid #47493e;
   padding:0;
   touch-action:none;
+  min-width:0;
+  background:linear-gradient(#111410b8,#11141052 52%,#111410a8);
 }
 
 .lane:last-child {
@@ -1064,13 +1117,15 @@ dialog::backdrop {
 
 .lane-heading {
   position:absolute;
-  top:8px;
+  top:0;
   left:0;
   right:0;
-  z-index:1;
+  z-index:4;
   pointer-events:none;
   font:700 clamp(10px,1.5vw,13px)/1.25 var(--mono);
   text-shadow:0 1px 3px var(--ink);
+  padding:6px 2px;
+  background:linear-gradient(#11140fe8,#11140fb3);
 }
 
 .lane-heading small {
@@ -1090,13 +1145,58 @@ dialog::backdrop {
 }
 
 .lane:after {
-  content:"";
+  content:none;
+}
+
+.hit-zone,.perfect-zone,.hit-center {
   position:absolute;
-  bottom:15%;
-  height:2px;
-  background:var(--paper);
   left:0;
   right:0;
+  pointer-events:none;
+}
+.hit-zone {
+  bottom:calc(var(--hit-position,24%) - var(--hit-height,16%)/2);
+  height:var(--hit-height,16%);
+  border-top:1px solid #a4ded0;
+  border-bottom:1px solid #a4ded0;
+  background:#77c6b22b;
+}
+.perfect-zone {
+  bottom:calc(var(--hit-position,24%) - var(--perfect-height,7.6%)/2);
+  height:var(--perfect-height,7.6%);
+  border-top:2px solid #ffe2a0;
+  border-bottom:2px solid #ffe2a0;
+  background:#ffd36e40;
+}
+.perfect-zone>span {
+  position:absolute;
+  bottom:calc(100% + 3px);
+  left:50%;
+  transform:translateX(-50%);
+  font:700 clamp(8px,.8vw,11px)/1 var(--mono);
+  letter-spacing:.4px;
+  text-transform:uppercase;
+  color:#ffe6ad;
+  background:#282419;
+  padding:2px 3px;
+}
+.hit-center {
+  bottom:var(--hit-position,24%);
+  height:2px;
+  transform:translateY(50%);
+  background:#fff4d2;
+  box-shadow:0 0 8px #ffcf7580;
+}
+.hit-center:after {
+  content:"";
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:8px;
+  height:8px;
+  border:2px solid #fff4d2;
+  transform:translate(-50%,-50%) rotate(45deg);
+  background:#2c2a1f;
 }
 
 .lane kbd {
@@ -1109,10 +1209,21 @@ dialog::backdrop {
   padding:5px;
   min-width:25px;
   border:1px solid var(--line);
+  z-index:3;
 }
 
 .lane.flash {
-  background:#d67d443d;
+  box-shadow:inset 0 0 24px #e9dfb826;
+}
+.lane.hit-perfect .perfect-zone {
+  background:#ffe3a085;
+  box-shadow:0 0 16px #f6b643a0;
+}
+.lane.hit-good .hit-zone {
+  background:#90e5c75c;
+}
+.lane.hit-miss {
+  box-shadow:inset 0 0 25px #d9663f80;
 }
 
 .beat {
@@ -1124,14 +1235,16 @@ dialog::backdrop {
   background:var(--orange);
   pointer-events:none;
   transform:translateY(50%);
+  z-index:2;
+  box-shadow:0 1px 4px #000c;
 }
 
-.lane:nth-child(2) .beat,.lane:nth-child(4) .beat {
+.lane:nth-of-type(2) .beat,.lane:nth-of-type(4) .beat {
   background:#a1b787;
   border-color:#d8deae;
 }
 
-.lane:nth-child(3) .beat {
+.lane:nth-of-type(3) .beat {
   background:#ba95c6;
   border-color:#e8c1f2;
 }
