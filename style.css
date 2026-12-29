@@ -881,6 +881,79 @@ dialog::backdrop {
   margin-top:6px;
 }
 
+.portrait {
+  display:block;
+  width:100%;
+  aspect-ratio:1;
+  background-color:#36372d;
+  background-size:400% 200%;
+  background-repeat:no-repeat;
+}
+
+.founders {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+  margin:16px 0 4px;
+}
+
+.founders strong,.founders small {
+  display:block;
+  line-height:1.3;
+}
+
+.founders strong {
+  margin:6px 0 3px;
+  font-size:14px;
+}
+
+.founders small,.deck-list {
+  font-size:12px;
+  color:var(--muted);
+}
+
+.deck-list b {color:var(--paper)}
+.genre-tradeoff {font-size:13px;margin:0 0 18px}
+.lineup-bonus {
+  border-left:3px solid var(--green);
+  background:#292c24;
+  padding:9px 12px;
+  margin:12px 0;
+  font-size:13px;
+  color:var(--muted);
+}
+
+.lineup-bonus strong {
+  display:block;
+  color:var(--paper);
+}
+
+.roster {grid-template-columns:repeat(auto-fill,minmax(min(205px,100%),1fr))}
+.member {padding:0;overflow:hidden}
+.member-details {padding:14px}
+.member-details .label {margin-bottom:5px}
+.traits {
+  display:grid;
+  gap:4px;
+  margin-top:10px;
+  padding-top:8px;
+  border-top:1px solid var(--line);
+  font-size:12px;
+}
+.traits span:first-child {color:#c1d39e}
+.traits span:last-child {color:#e7b491}
+.recruit-preview .member {
+  display:grid;
+  grid-template-columns:minmax(85px,155px) 1fr;
+  align-items:center;
+  margin:12px 0;
+}
+.lane-heading .portrait {
+  width:min(44px,76%);
+  margin:0 auto 4px;
+  border:1px solid var(--line);
+}
+
 .member {
   border-top:2px solid var(--green);
 }
@@ -934,7 +1007,8 @@ dialog::backdrop {
 
 .stage {
   display:grid;
-  grid-template-columns:repeat(5,1fr);
+  grid-auto-flow:column;
+  grid-auto-columns:minmax(0,1fr);
   height:clamp(300px,52vh,530px);
   position:relative;
   overflow:hidden;
@@ -951,6 +1025,48 @@ dialog::backdrop {
 
 .lane:last-child {
   border:0;
+}
+
+.lineup-keys {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px 16px;
+  margin:12px 0;
+  font-size:13px;
+}
+
+.lineup-keys kbd {
+  display:inline-block;
+  padding:2px 5px;
+  border:1px solid var(--line);
+  color:var(--paper);
+}
+
+.lane-heading {
+  position:absolute;
+  top:8px;
+  left:0;
+  right:0;
+  z-index:1;
+  pointer-events:none;
+  font:700 clamp(10px,1.5vw,13px)/1.25 var(--mono);
+  text-shadow:0 1px 3px var(--ink);
+}
+
+.lane-heading small {
+  display:block;
+  color:var(--muted);
+  font-weight:400;
+}
+
+.drum-lane {
+  background-color:#a7884b14;
+}
+
+.drum-lane kbd {
+  font-size:10px;
+  letter-spacing:0;
+  padding-inline:3px;
 }
 
 .lane:after {
@@ -998,6 +1114,12 @@ dialog::backdrop {
 .lane:nth-child(3) .beat {
   background:#ba95c6;
   border-color:#e8c1f2;
+}
+
+.lane.drum-lane .beat {
+  border-color:#f8df9c;
+  background:#cba253;
+  border-radius:5px;
 }
 
 .meter {
