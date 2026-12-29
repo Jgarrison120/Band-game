@@ -37,7 +37,7 @@ window.addEventListener("resize",()=>{
 function prepareLayout(root){
   const compact=window.innerWidth<700||window.innerHeight<560;
   root.querySelectorAll(".choices").forEach(el=>paginateItems(el,compact?2:3));
-  root.querySelectorAll(".store-grid").forEach(el=>paginateItems(el,window.innerHeight<560?1:compact?2:4));
+  root.querySelectorAll(".store-grid").forEach(el=>paginateItems(el,window.innerHeight<560?1:window.innerWidth<1000?2:4));
   root.querySelectorAll(".roster").forEach(el=>paginateItems(el,window.innerWidth<1000||window.innerHeight<700?1:3));
   root.querySelectorAll(".guide-entries").forEach(el=>paginateItems(el,1));
   root.querySelectorAll(".card-list").forEach(el=>paginateItems(el,compact?1:3));
