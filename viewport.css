@@ -108,6 +108,7 @@ dialog {max-height:calc(100dvh - 24px);max-width:calc(100vw - 24px);overflow:vis
 .rider ul {gap:8px 16px;margin:10px 0}
 .booking-offers {display:grid;gap:8px}
 .booking-offers button {text-align:left}
+.track-picker {margin:8px 0}
 .recruit-details {display:none}
 .soundcheck-panel {display:flex;flex-direction:column}
 .soundcheck-details {flex:1;min-height:0}
@@ -344,6 +345,9 @@ dialog {max-height:calc(100dvh - 24px);max-width:calc(100vw - 24px);overflow:vis
   .show-grid .entry p {line-height:1.2}
   .soundcheck-panel>.tabs {margin:3px 0}
   .soundcheck-panel>p {margin:3px 0}
+  .track-picker {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:10px;margin:0}
+  .track-picker select {margin:3px 0 0;padding:6px;font-size:12px}
+  .track-picker audio {height:32px}
   .check-musicians {grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px;margin-top:5px;font-size:10px}
   .inventory-panel .band-summary button {min-height:26px}
   .inventory-panel .member-details {padding:4px 8px}

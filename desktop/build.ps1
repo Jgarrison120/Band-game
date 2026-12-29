@@ -23,12 +23,16 @@ $payload = Join-Path $packageRoot 'game.zip'
 $fileStream = [IO.File]::Create($payload)
 $zip = New-Object IO.Compression.ZipArchive($fileStream, [IO.Compression.ZipArchiveMode]::Create)
 try {
-    foreach ($name in 'index.html','app.js','tour.js','style.css','viewport.css','ui.js') {
+    foreach ($name in 'index.html','app.js','tour.js','tracks.js','style.css','viewport.css','ui.js') {
+
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $projectRoot $name), $name) | Out-Null
     }
     $assetRoot = Join-Path $projectRoot 'assets'
     Get-ChildItem -LiteralPath $assetRoot -File -Recurse |
-        Where-Object { $_.Extension -in '.png','.jpg','.svg','.wav' } |
+        Where-Object {
+            $_.Extension -in '.png','.jpg','.svg','.wav','.mp3' -and
+            -not ($_.Extension -eq '.wav' -and (Test-Path -LiteralPath ([IO.Path]::ChangeExtension($_.FullName,'.mp3'))))
+        } |
         ForEach-Object {
             $relative = $_.FullName.Substring($projectRoot.Length + 1).Replace('\','/')
             [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $relative) | Out-Null
