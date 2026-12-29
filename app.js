@@ -1,4 +1,4 @@
-﻿"use strict";
+"use strict";
 const main=document.querySelector("#main"),modal=document.querySelector("#modal"),dialogBody=document.querySelector("#dialog-body");
 const SAVE="last-exit-tour-v1",PREF="last-exit-settings-v1";
 const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -31,8 +31,9 @@ function prefs(){try{localStorage.setItem(PREF,JSON.stringify(settings));}catch{
 function soundUI(){const b=document.querySelector("#sound");b.innerHTML=ic(settings.sound?"sound":"mute")+"<span>SOUND "+(settings.sound?"ON":"OFF")+"</span>";b.setAttribute("aria-pressed",settings.sound);if(live){live.audio.muted=!settings.sound;live.audio.volume=settings.volume/100;}document.body.classList.toggle("still",!settings.motion);}
 function toast(msg){const el=document.querySelector("#toast");el.textContent=msg;el.classList.add("active");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("active"),3000);}
 function line(a,b){return '<div class="section-line"><span class="eyebrow"><b class="slashes">//</b>'+a+'</span><span class="section-index">'+b+'</span></div>';}
-function screen(name,html){if(view!==name)window.scrollTo(0,0);main.querySelectorAll("audio").forEach(a=>a.pause());view=name;main.innerHTML=html;}
-function dialog(title,body){dialogBody.querySelectorAll("audio").forEach(a=>a.pause());dialogBody.innerHTML='<div class="modal-head"><h2 id="dialog-title">'+title+'</h2><button class="close" data-action="close" aria-label="Close dialog">×</button></div>'+body;if(!modal.open)modal.showModal();}
+function screen(name,html){main.querySelectorAll("audio").forEach(a=>a.pause());view=name;main.dataset.view=name;main.innerHTML='<div class="screen-content">'+html+'</div>';prepareLayout(main);}
+function dialog(title,body){dialogBody.querySelectorAll("audio").forEach(a=>a.pause());dialogBody.innerHTML='<div class="modal-head"><h2 id="dialog-title">'+title+'</h2><button class="close" data-action="close" aria-label="Close dialog">×</button></div>'+body;prepareLayout(dialogBody);if(!modal.open)modal.showModal();}
+
 function menu(){
   const active=run&&!["won","lost"].includes(run.phase);
   screen("menu",line("TOUR HQ","MAIN MENU")+
@@ -51,7 +52,8 @@ const guideEntries={
 };
 function guide(tab){
   const tabs=[["route","The route"],["gear","Band & gear"],["shows","Playing shows"]];
-  dialog("Tour handbook",'<div class="tabs">'+tabs.map(([id,t])=>btn("guide",t,id===tab?"active":"","data-id="+id)).join("")+'</div>'+guideEntries[tab].map(([t,d])=>'<div class="entry"><strong>'+t+'</strong><p>'+d+'</p></div>').join("")+(tab==="shows"?trackPicker(true)+'<div class="soundcheck">'+btn("practice",ic("play")+"Play a practice set","primary")+'</div>':""));
+  dialog("Tour handbook",'<div class="tabs">'+tabs.map(([id,t])=>btn("guide",t,id===tab?"active":"","data-id="+id)).join("")+'</div><div class="guide-entries">'+guideEntries[tab].map(([t,d])=>'<div class="entry"><strong>'+t+'</strong><p>'+d+'</p></div>').join("")+'</div>'+(tab==="shows"?'<div class="soundcheck actions">'+btn("practice-tracks","Choose practice track")+btn("practice",ic("play")+"Play a practice set","primary")+'</div>':""));
+
 }
 function portrait(m){
   const index=musicianIndex(m);
@@ -124,7 +126,7 @@ function bookingDesk(){
     if(run.cargo.length<VEHICLES[run.vehicle].trunk)offers.push(btn("supply","Buy fresh strings · $"+price,"secondary","",run.cash<=price));
     else run.cargo.forEach((item,i)=>offers.push(btn("supply","Replace "+PRODUCTS[item].name+" with strings · $"+price,"secondary","data-id="+i,run.cash<=price)));
   }
-  return '<section class="rider"><h3>Final booking desk</h3><p>Warm-up shows earn cash and local fans. A failed set still costs $30 and can cost a bandmate.</p><div class="actions">'+offers.join("")+'</div></section>';
+  return '<section class="rider"><p>Warm-up shows earn cash and local fans. A failed set costs $30 and can cost a bandmate.</p><div class="booking-offers">'+offers.join("")+'</div></section>';
 }
 function internationalOffer(){
   if(run.phase!=="encore")return;
@@ -135,28 +137,42 @@ function internationalOffer(){
   }).join("");
   dialog("Book the next leg",`<p>Leg ${legNumber} takes you to ${COUNTRIES[country].name} for ${routeLayers(country,legNumber).length-1} stops. Take your lineup, van, cash and gear with you. Build a new local following for this booking.</p><div class="choices">${choices}</div>`);
 }
+let setupStep=0,inventoryTab="band";
 function setup(){
   const c=COUNTRIES[draft.country],v=VEHICLES[draft.vehicle];
   const selector=(action,id,name,info,selected)=>btn(action,"<b>"+name+"</b><small>"+info+"</small>","selector"+(selected?" selected":""),'data-id="'+id+'" aria-pressed="'+selected+'"');
   const starters=startingCrew(draft.mode,draft.genre,draft.founders);
-  const genres=draft.mode==="starter"?'<span class="field">Starting genre</span><div class="tabs">'+GENRE_IDS.map(id=>
-    btn("genre",GENRES[id].name,draft.genre===id?"active":"","data-id="+id+' aria-pressed="'+(draft.genre===id)+'"')
-  ).join("")+'</div><p class="genre-tradeoff">'+GENRES[draft.genre].perk+' · '+GENRES[draft.genre].drawback+'</p>':"";
-  screen("setup",line("TOUR HQ","NEW TOUR")+`<div class="setup"><section class="panel">
-    <span class="label">Booking sheet</span><h2>Start a tour</h2><p class="sub">Pick your lineup, route and ride.</p>
-    <label class="field">Band name<input id="band-name" maxlength="32" value="${escapeHtml(draft.name)}"></label>
-    <span class="field">Tour mode</span><div class="selector-list">
-    ${selector("mode","normal","Normal","Random duo · one card",draft.mode==="normal")}
-    ${selector("mode","starter","Starter","Shared genre · three cards",draft.mode==="starter")}</div>${genres}
-    <span class="field">Country</span><div class="selector-list">${Object.entries(COUNTRIES).map(([id,c])=>selector("country",id,c.name,c.layers.length-1+" tour stops",draft.country===id)).join("")}</div>
-    <span class="field">Vehicle</span><div class="selector-list">${Object.entries(VEHICLES).map(([id,v])=>selector("vehicle",id,v.name,v.mpg+" MPG · "+v.trunk+" slots",draft.vehicle===id)).join("")}</div>
-    <span class="field">Final booking</span><div class="selector-list">${Object.entries(CONTRACTS).map(([id,t])=>selector("contract",id,t.name,"+$"+t.reward+" bonus",draft.contract===id)).join("")}</div>
-    <p class="contract-brief">Entry · ${termsText(CONTRACTS[draft.contract])}<br>Finale · ${showStandard(CONTRACTS[draft.contract])}</p>
-    <div class="actions">${btn("launch",ic("flag")+"Book the tour","primary")}${btn("home","Back")}</div></section>
-    <aside class="box setup-art"><h3>Starting lineup</h3>${founderPreview(starters)}${lineupBonus(starters)}
-    <p class="deck-list"><b>Starting cards</b> ${startingCards(draft.mode).map(id=>CARD_NAMES[id]).join(" · ")}</p>
-    ${vanArt(draft.vehicle)}<span class="label">${escapeHtml(c.name)}</span><h3>${v.name}</h3><p>${v.perk}</p>
-    <div class="vehicle-stats"><span>${v.mpg} MPG</span><span>${v.speed} MPH</span><span>${v.trunk} trunk slots</span></div><p class="micro">${c.ends}</p></aside></div>`);
+  let content="";
+  if(setupStep===0){
+    content='<label class="field">Band name<input id="band-name" maxlength="32" value="'+escapeHtml(draft.name)+'"></label>'+
+      '<span class="field">Tour mode</span><div class="selector-list">'+
+      selector("mode","normal","Normal","Random duo · one card",draft.mode==="normal")+
+      selector("mode","starter","Starter","Shared genre · three cards",draft.mode==="starter")+'</div>';
+    if(draft.mode==="starter")content+='<span class="field">Starting genre</span><div class="tabs">'+GENRE_IDS.map(id=>
+      btn("genre",GENRES[id].name,draft.genre===id?"active":"","data-id="+id)).join("")+
+      '</div><p class="genre-tradeoff">'+GENRES[draft.genre].perk+' · '+GENRES[draft.genre].drawback+'</p>';
+    content+=btn("founders","View starting lineup","secondary");
+  }else if(setupStep===1){
+    content='<span class="field">Country</span><div class="selector-list">'+Object.entries(COUNTRIES).map(([id,c])=>
+      selector("country",id,c.name,c.layers.length-1+" tour stops",draft.country===id)).join("")+'</div>'+
+      '<span class="field">Vehicle</span><div class="selector-list">'+Object.entries(VEHICLES).map(([id,v])=>
+      selector("vehicle",id,v.name,v.mpg+" MPG · "+v.trunk+" slots",draft.vehicle===id)).join("")+'</div>'+
+      '<p>'+v.perk+'</p><p class="micro">'+v.speed+' MPH · '+c.ends+'</p>';
+  }else{
+    const t=CONTRACTS[draft.contract];
+    content='<span class="field">Final booking</span><div class="selector-list">'+Object.entries(CONTRACTS).map(([id,t])=>
+      selector("contract",id,t.name,"+$"+t.reward+" bonus",draft.contract===id)).join("")+'</div>'+
+      '<p class="contract-brief">Entry · '+termsText(t)+'<br>Finale · '+showStandard(t)+'</p>';
+  }
+  const navigation=btn(setupStep?"setup-step":"home",setupStep?"Previous":"Main menu","secondary",setupStep?'data-id="'+(setupStep-1)+'"':"")+
+    (setupStep===2?btn("launch","Book the tour","primary"):btn("setup-step","Next "+ic("arrow"),"primary",'data-id="'+(setupStep+1)+'"'));
+  const preview=setupStep===1?vanArt(draft.vehicle)+'<h3>'+v.name+'</h3>':
+    '<h3>Starting lineup</h3>'+founderPreview(starters)+lineupBonus(starters)+'<p class="deck-list">'+startingCards(draft.mode).map(id=>CARD_NAMES[id]).join(" · ")+'</p>';
+  screen("setup",line("TOUR HQ","NEW TOUR")+'<div class="setup"><section class="panel setup-form" data-step="'+setupStep+'"><h2>Start a tour</h2>'+
+    '<nav class="tabs" aria-label="Tour setup">'+["Band","Route","Booking"].map((name,i)=>
+      btn("setup-step",name,setupStep===i?"active":"","data-id="+i)).join("")+'</nav>'+
+    '<div class="setup-body">'+content+'</div><div class="actions">'+navigation+'</div></section>'+
+    '<aside class="box setup-preview">'+preview+'</aside></div>');
 }
 function hud(){return '<div class="hud"><span class="chip">'+ic("cash")+'$'+Math.max(0,run.cash)+'</span><span class="chip">'+run.fans+' fans</span><span class="chip">'+ic("crew")+run.crew.length+'/'+run.capacity+'</span>'+btn("inventory",ic("amp")+'Band & gear',"chip")+'</div>';}
 function heading(title,kicker){return '<div class="topline"><div><span class="label">'+escapeHtml(kicker)+'</span><h1 class="title">'+escapeHtml(title)+'</h1></div>'+hud()+'</div>';}
@@ -180,9 +196,9 @@ function mapView(){
       ${locked?'<span class="lock-note">Booking requirements unmet</span>':""}`,"stop","data-id="+id,locked);
   }).join("");
   screen("run",line(run.legNumber>1?"FOREVER TOUR":"TOUR MAP",escapeHtml(run.name))+
-    heading(c.name+" tour",`Leg ${run.legNumber} · Stop ${n.depth} / ${run.nodes.at(-1).depth} · ${n.city}, ${n.abbr}`)+contractPanel()+mapDrawing()+
+    heading(c.name+" tour",`Leg ${run.legNumber} · Stop ${n.depth} / ${run.nodes.at(-1).depth} · ${n.city}, ${n.abbr}`)+mapDrawing()+
     '<div class="map-toolbar"><span>★ Home / finale</span><span>♪ Show</span><span>$ Shop</span><span>? Unknown</span></div>'+
-    '<div class="desk-head"><h2>Next stops</h2></div><div class="stops">'+stops+'</div>'+bookingDesk()+btn("home",ic("back")+"Main menu"));
+    '<div class="desk-head"><h2>Next stops</h2></div><div class="stops">'+stops+'</div><div class="map-actions">'+btn("contract-info","Booking contract")+(atBookingDesk(run)?btn("booking-desk","Final booking desk","primary"):"")+btn("home",ic("back")+"Main menu")+"</div>");
 }
 function vanArt(id){
   return '<div class="vehicle-sprite sprite-'+id+'" role="img" aria-label="'+VEHICLES[id].name+'"></div>';
@@ -204,7 +220,7 @@ function renderRun(){
     screen("run",header+'<section class="panel event"><span class="label">Stop complete</span><h2>'+escapeHtml(run.result.title)+'</h2><p>'+escapeHtml(run.result.body)+'</p>'+btn("route","Back to the map "+ic("arrow"),"primary")+'</section>');return;
   }
   if(run.phase==="stop"&&n.type==="shop"){
-    screen("run",header+'<section class="panel"><span class="label">Open for business</span><h2>'+SHOPS[n.shop]+'</h2><p>Cash on hand · $'+run.cash+' &nbsp; / &nbsp; Trunk · '+run.cargo.length+'/'+VEHICLES[run.vehicle].trunk+'</p><div class="store-grid">'+STOCK[n.shop].map(id=>{
+    screen("run",header+'<section class="panel shop-panel"><h2>'+SHOPS[n.shop]+'</h2><p>Cash on hand · $'+run.cash+' &nbsp; / &nbsp; Trunk · '+run.cargo.length+'/'+VEHICLES[run.vehicle].trunk+'</p><div class="store-grid">'+STOCK[n.shop].map(id=>{
       const p=PRODUCTS[id],sold=run.stockBought.includes(id);return '<div class="stock"><strong>'+p.name+'</strong><p>'+p.detail+'</p>'+btn("buy",sold?"Sold out":canBuy(run,id)?"Buy · $"+p.price:"Unavailable · $"+p.price,"secondary","data-id="+id,!canBuy(run,id))+'</div>';
     }).join("")+'</div>'+btn("shopdone","Leave shop "+ic("arrow"),"primary")+'</section>');return;
   }
@@ -212,15 +228,49 @@ function renderRun(){
     const [title,description,choices]=eventData(run);
     const guest=["hitch","session"].includes(n.event)?candidate(run):null;
     const preview=guest?'<div class="recruit-preview">'+musicianCard(guest)+(run.crew.length<6?'<div class="field">With this recruit</div>'+lineupBonus([...run.crew,guest]):"")+'</div>':"";
-    screen("run",header+'<section class="panel event"><span class="label">Roadside encounter</span><h2>'+escapeHtml(title)+'</h2><p>'+escapeHtml(description)+'</p>'+preview+'<div class="choices">'+choices.map(([id,t,c,ok])=>btn("choose",escapeHtml(t)+"<small>"+escapeHtml(c)+"</small>","choice-btn","data-id="+id,!ok)).join("")+'</div></section>');return;
+    screen("run",header+'<section class="panel event"><span class="label">Roadside encounter</span><h2>'+escapeHtml(title)+'</h2><p>'+escapeHtml(description)+'</p>'+preview+(guest?btn("recruit-details","Meet "+escapeHtml(guest.name),"secondary recruit-details"):"")+'<div class="choices">'+choices.map(([id,t,c,ok])=>btn("choose",escapeHtml(t)+"<small>"+escapeHtml(c)+"</small>","choice-btn","data-id="+id,!ok)).join("")+'</div></section>');return;
   }
-  screen("run",header+'<section class="panel event"><span class="label">'+(run.phase==="warmup"?"Warm-up show":n.type==="final"?"Final show":"Tonight’s set")+'</span><h2>'+escapeHtml(showTrack().title)+'</h2>'+trackPicker()+'<p>'+GENRES[showTrack().genre].name+' · '+Math.round(showTrack().duration)+' seconds · '+Math.round(showTrack().bpm)+' BPM · '+effectText(n.effect)+'</p><div class="entry"><strong>Soundcheck</strong><div class="lineup-keys">'+showLanes(run.crew).map(({label,musician})=>'<span><kbd>'+label+'</kbd> '+escapeHtml(musician.name)+' · '+escapeHtml(musician.role)+' · '+GENRES[musician.genre].name+'</span>').join("")+'</div><p>Press the matching key or tap its lane when a note crosses the white line. Finish with '+showStandard(showTargets(run))+'.</p></div><div class="entry"><strong>Show cards</strong><p>'+run.cards.map(k=>CARD_NAMES[k]).join(" · ")+' — use the numbered keys or tap a card once per show.</p></div><div class="soundcheck">'+lineupBonus(run.crew)+btn("play",ic("play")+"Start set","primary")+(run.phase==="warmup"?btn("backdesk","Back to booking desk"):"")+'</div></section>');
+  renderSoundcheck(n,header);
+
 }
 function effectText(effect){return {Heckler:"A heckler makes misses cost more crowd energy.","Sprained knee":"A sprained knee shortens your timing window.","House crowd":"The house crowd starts with extra energy."}[effect];}
+let soundcheckTab="controls";
+function renderSoundcheck(n,header){
+  let content="";
+  if(soundcheckTab==="controls")content='<div class="lineup-keys">'+showLanes(run.crew).map(({label,musician})=>
+    '<span><kbd>'+label+'</kbd> '+escapeHtml(musician.name)+' · '+escapeHtml(musician.role)+'</span>').join("")+
+    '</div><p>Press the matching key or tap its lane as the note crosses the white line.</p>';
+  if(soundcheckTab==="tracks")content=trackPicker();
+  if(soundcheckTab==="cards")content='<p>Use the numbered keys or tap a card once per show.</p>'+
+    run.cards.map((id,i)=>'<span class="tag">'+(i+1)+' · '+CARD_NAMES[id]+'</span>').join("");
+  if(soundcheckTab==="lineup")content=btn("lineup-info",chemistry(run.crew).name)+
+    '<div class="check-musicians">'+run.crew.map(m=>'<span>'+escapeHtml(m.name)+' · '+GENRES[m.genre].name+'</span>').join("")+'</div>';
+  screen("run",header+'<section class="panel event soundcheck-panel"><span class="label">'+
+    (run.phase==="warmup"?"Warm-up show":n.type==="final"?"Final show":"Tonight’s set")+'</span><h2>'+escapeHtml(showTrack().title)+'</h2>'+
+    '<p>'+GENRES[showTrack().genre].name+' · '+Math.round(showTrack().duration)+' sec · '+Math.round(showTrack().bpm)+' BPM · '+effectText(n.effect)+'</p><nav class="tabs" aria-label="Soundcheck">'+
+    [["controls","Controls"],["tracks","Tracks"],["cards","Cards"],["lineup","Lineup"]].map(([id,label])=>
+      btn("soundcheck-tab",label,soundcheckTab===id?"active":"","data-id="+id)).join("")+'</nav>'+
+    '<div class="soundcheck-details">'+content+'</div><p>Finish with '+showStandard(showTargets(run))+'.</p>'+
+    '<div class="actions">'+btn("play",ic("play")+"Start set","primary")+
+    (run.phase==="warmup"?btn("backdesk","Back to booking desk"):"")+'</div></section>');
+}
 function inventory(){
   if(!run||!["map","result","stop","homecoming","warmup"].includes(run.phase))return;
-  const v=VEHICLES[run.vehicle],counts={};run.cargo.forEach(id=>counts[id]=(counts[id]||0)+1);
-  screen("inventory",line("BAND & GEAR",escapeHtml(run.name))+'<div class="topline"><h1 class="title">'+escapeHtml(run.name)+'</h1>'+btn("backrun",ic("back")+"Back to stop")+'</div><section class="box"><span class="label">Crew · '+run.crew.length+' / '+run.capacity+' seats</span><h3>Band lineup</h3>'+lineupBonus(run.crew)+'<div class="roster">'+run.crew.map(musicianCard).join("")+'</div><span class="label">'+v.name+' · '+v.mpg+' MPG · '+v.speed+' MPH</span><h3>Trunk · '+run.cargo.length+' / '+v.trunk+'</h3><div class="store-grid">'+(Object.entries(counts).map(([id,count])=>'<div class="stock"><strong>'+PRODUCTS[id].name+' ×'+count+'</strong><p>'+PRODUCTS[id].detail+'</p>'+(['snacks','coffee'].includes(id)?btn("use","Use item","secondary","data-id="+id):"")+'</div>').join("")||'<p>The trunk is empty.</p>')+'</div><span class="label">Show cards</span>'+run.cards.map(id=>'<span class="tag">'+CARD_NAMES[id]+'</span>').join("")+'</section>');
+  const v=VEHICLES[run.vehicle],counts={};
+  run.cargo.forEach(id=>counts[id]=(counts[id]||0)+1);
+  let content="";
+  if(inventoryTab==="band")content='<div class="between band-summary"><span class="label">'+run.crew.length+' / '+run.capacity+' seats</span>'+btn("lineup-info",chemistry(run.crew).name,"secondary")+'</div>'+
+    '<div class="roster">'+run.crew.map(musicianCard).join("")+'</div>';
+  if(inventoryTab==="gear")content='<span class="label">'+v.name+' · '+v.mpg+' MPG · '+v.speed+' MPH</span>'+
+    '<h3>Trunk · '+run.cargo.length+' / '+v.trunk+'</h3><div class="store-grid">'+
+    (Object.entries(counts).map(([id,count])=>'<div class="stock"><strong>'+PRODUCTS[id].name+' ×'+count+'</strong><p>'+
+      PRODUCTS[id].detail+'</p>'+(['snacks','coffee'].includes(id)?btn("use","Use item","secondary","data-id="+id):"")+'</div>').join("")||'<p>The trunk is empty.</p>')+'</div>';
+  if(inventoryTab==="cards")content='<h3>Show cards</h3><p>Each card refreshes for the next show.</p><div class="card-list">'+run.cards.map((id,i)=>
+    '<article class="entry"><strong>'+(i+1)+' · '+CARD_NAMES[id]+'</strong><p>'+({ballad:"Raise crowd energy by 22.",shield:"Widen timing for eight seconds.",chant:"Double crowd gain on your next five hits."}[id])+'</p></article>').join("")+'</div>';
+  screen("inventory",line("BAND & GEAR",escapeHtml(run.name))+'<div class="topline"><h1 class="title">'+escapeHtml(run.name)+'</h1>'+
+    btn("backrun",ic("back")+"Back to stop")+'</div><section class="box inventory-panel"><nav class="tabs" aria-label="Inventory">'+
+    [["band","Band"],["gear","Vehicle & gear"],["cards","Cards"]].map(([id,label])=>
+      btn("inventory-tab",label,inventoryTab===id?"active":"","data-id="+id)).join("")+'</nav>'+content+'</section>');
 }
 function ending(){
   const encore=run.phase==="encore",lost=run.phase==="lost";
@@ -277,7 +327,8 @@ function playSet(practice){
   const audio=new Audio(track.file);audio.preload="auto";audio.volume=settings.volume/100;audio.muted=!settings.sound;
   const cards=practice?["ballad","shield","chant"]:[...run.cards];
   live={practice,audio,track,lanes,chart,cards,used:[],hits:0,combo:0,crowd:(effect==="House crowd"?52:42)+bonus.opening,effect,window:.121+talent*.01-(effect==="Sprained knee" ? .035 : 0),gain:1.3+avg("stamina")*.18+bonus.hit,boost:0,shieldUntil:0,paused:false,ready:false,raf:0};
-  screen("live",line(practice?"PRACTICE SET":"LIVE SHOW",practice?"SOUNDCHECK":escapeHtml(run.name))+'<div class="topline"><div><span class="label">'+(practice?"Rehearsal room":escapeHtml(current(run).city))+'</span><h1 class="title">'+escapeHtml(track.title)+'</h1></div>'+btn("pause","Pause set")+'</div><div class="show-grid"><div class="stage" aria-label="Rhythm lanes">'+laneButtons(lanes)+'</div><aside class="box"><span class="label">Crowd meter</span><h2 id="crowd">0%</h2><div class="meter"><i id="crowd-bar"></i></div><div class="between"><span class="chip" id="combo">0 combo</span><span class="micro" id="clock">0:'+String(Math.ceil(track.duration)).padStart(2,"0")+'</span></div><p id="judgment" aria-live="off">Get ready…</p><div class="entry"><strong>'+effect+'</strong><p>'+effectText(effect)+'</p></div><div class="entry"><strong>Show cards</strong><p>Tap a card or press its number.</p></div><div class="show-cards">'+cards.map((id,i)=>btn("card",(i+1)+" · "+CARD_NAMES[id],"secondary",'id="card-'+id+'" data-id="'+id+'"')).join("")+'</div></aside></div>');
+  screen("live",line(practice?"PRACTICE SET":"LIVE SHOW",practice?"SOUNDCHECK":escapeHtml(run.name))+'<div class="topline"><div><span class="label">'+(practice?"Rehearsal room":escapeHtml(current(run).city))+'</span><h1 class="title">'+escapeHtml(track.title)+'</h1></div>'+btn("pause","Pause set")+'</div><div class="show-grid"><div class="stage" aria-label="Rhythm lanes">'+laneButtons(lanes)+'</div><aside class="box"><span class="label">Crowd meter</span><h2 id="crowd">0%</h2><div class="meter"><i id="crowd-bar"></i></div><div class="between"><span class="chip" id="combo">0 combo</span><span class="micro" id="clock">0:'+String(Math.ceil(track.duration)).padStart(2,"0")+'</span></div><p id="judgment" aria-live="off">Get ready…</p><div class="entry"><strong>'+effect+'</strong><p>'+effectText(effect)+'</p></div><div class="show-cards" aria-label="Show cards. Use number keys one to three.">'+cards.map((id,i)=>btn("card",(i+1)+" · "+CARD_NAMES[id],"secondary",'id="card-'+id+'" data-id="'+id+'"')).join("")+'</div></aside></div>');
+
   const session=live;
   audio.addEventListener("error",()=>{if(live!==session)return;pauseSet();dialog("Audio unavailable","<p>The show track could not be loaded. Return to the checkpoint and try again.</p>"+btn("quitset","Leave set","primary"));},{once:true});
   audio.addEventListener("ended",()=>{if(live===session)finishSet();},{once:true});
@@ -336,13 +387,22 @@ function action(name,id){
     case "motion":settings.motion=!settings.motion;prefs();settingsDialog();break;
     case "close":closeModal();break;
     case "home":if(view==="travel"){toast("Arriving at the next stop…");break;}if(live){pauseMenu();break;}menu();break;
-    case "new":draft={name:"Dead Air Club",country:"US",vehicle:"van",mode:"normal",genre:"punk",contract:"club",founders:rollFounders()};setup();break;
+    case "new":setupStep=0;draft={name:"Dead Air Club",country:"US",vehicle:"van",mode:"normal",genre:"punk",contract:"club",founders:rollFounders()};setup();break;
+    case "soundcheck-tab":soundcheckTab=id;renderRun();break;
+    case "practice-tracks":dialog("Choose practice track",trackPicker(true)+btn("practice","Play practice set","primary"));break;
+    case "recruit-details":{const guest=candidate(run);if(guest)dialog(guest.name,'<div class="recruit-preview">'+musicianCard(guest)+lineupBonus([...run.crew,guest])+'</div>');break;}
+    case "setup-step":setupStep=Number(id);setup();break;
+    case "inventory-tab":inventoryTab=id;inventory();break;
+    case "lineup-info":dialog("Lineup bonus",lineupBonus(run.crew));break;
+    case "founders":dialog("Starting lineup",founderPreview(startingCrew(draft.mode,draft.genre,draft.founders))+lineupBonus(startingCrew(draft.mode,draft.genre,draft.founders)));break;
+    case "contract-info":dialog("Booking contract",contractPanel());break;
+    case "booking-desk":dialog("Final booking desk",bookingDesk());break;
     case "mode":draft.mode=id;setup();break;
     case "contract":draft.contract=id;setup();break;
-    case "warmup":if(startWarmup(run)){save();renderRun();}break;
+    case "warmup":if(startWarmup(run)){modal.close();save();renderRun();}break;
     case "backdesk":if(run.phase==="warmup"){run.phase="map";save();renderRun();}break;
-    case "hire":if(hireDrummer(run,id===undefined?-1:Number(id))){save();renderRun();}break;
-    case "supply":if(stockStrings(run,id===undefined?-1:Number(id))){save();renderRun();}break;
+    case "hire":if(hireDrummer(run,id===undefined?-1:Number(id))){save();renderRun();dialog("Final booking desk",bookingDesk());}break;
+    case "supply":if(stockStrings(run,id===undefined?-1:Number(id))){save();renderRun();dialog("Final booking desk",bookingDesk());}break;
     case "international":internationalOffer();break;
     case "cross":if(goInternational(run,id)){modal.close();save();renderRun();}break;
     case "retire":if(run.phase==="encore"){run.phase="won";save();renderRun();}break;
@@ -374,7 +434,7 @@ document.addEventListener("pointerdown",e=>{const el=e.target.closest("[data-lan
 document.addEventListener("change",e=>{
   if(!e.target.matches("[data-track]")||live)return;
   if(!TRACKS.some(t=>t.id===e.target.value))return;
-  if(e.target.dataset.track==="practice"){practiceTrack=e.target.value;guide("shows");}
+  if(e.target.dataset.track==="practice"){practiceTrack=e.target.value;action("practice-tracks");}
   else{run.showTrack=e.target.value;save();renderRun();}
 });
 document.addEventListener("input",e=>{if(e.target.id==="band-name")draft.name=e.target.value;if(e.target.id==="volume"){settings.volume=Number(e.target.value);document.querySelector("#volume-value").textContent=settings.volume+"%";prefs();}});

@@ -23,7 +23,8 @@ $payload = Join-Path $packageRoot 'game.zip'
 $fileStream = [IO.File]::Create($payload)
 $zip = New-Object IO.Compression.ZipArchive($fileStream, [IO.Compression.ZipArchiveMode]::Create)
 try {
-    foreach ($name in 'index.html','app.js','tour.js','tracks.js','style.css') {
+    foreach ($name in 'index.html','app.js','tour.js','tracks.js','style.css','viewport.css','ui.js') {
+
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $projectRoot $name), $name) | Out-Null
     }
     $assetRoot = Join-Path $projectRoot 'assets'
