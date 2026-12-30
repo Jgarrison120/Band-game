@@ -19,6 +19,7 @@ namespace LastExit
         private Label footer, crowdLabel, comboLabel, clockLabel, judgment;
         private ProgressBar meter;
         private AudioSource audioSource;
+        private PanelSettings runtimePanel;
         private readonly List<VisualElement> lanes = new List<VisualElement>(), outerZones = new List<VisualElement>(), goldZones = new List<VisualElement>(), crowdGroups = new List<VisualElement>();
         private readonly Dictionary<BeatNote, VisualElement> noteElements = new Dictionary<BeatNote, VisualElement>();
         private readonly HashSet<KeyCode> held = new HashSet<KeyCode>();
@@ -38,13 +39,11 @@ namespace LastExit
             audioSource.volume = PlayerPrefs.GetFloat("LastExit.Volume", .75f);
             audioSource.mute = PlayerPrefs.GetInt("LastExit.Mute", 0) == 1;
             var document = gameObject.AddComponent<UIDocument>();
-            var settings = ScriptableObject.CreateInstance<PanelSettings>();
-            settings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
-            settings.referenceResolution = new Vector2Int(1280, 720);
-            settings.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
-            settings.match = .5f;
-            settings.themeStyleSheet = Resources.Load<ThemeStyleSheet>("LastExit/UI/Theme");
-            document.panelSettings = settings;
+            // An authored panel asset brings Unity's default text and ICU resources into player builds.
+            var template = Resources.Load<PanelSettings>("LastExit/UI/RuntimePanel");
+            if (template == null) throw new InvalidOperationException("RuntimePanel is missing. Run MigrationSetup.Prepare in the Editor.");
+            runtimePanel = Instantiate(template);
+            document.panelSettings = runtimePanel;
             root = document.rootVisualElement;
             root.AddToClassList("app");
             root.styleSheets.Add(Resources.Load<StyleSheet>("LastExit/UI/Game"));
@@ -521,7 +520,8 @@ namespace LastExit
             if (Session == null || paused) return;
             var hit = Session.Hit(lane, SongTime); judgment.text = hit.text;
             judgment.EnableInClassList("perfect", hit.perfect);
-            lanes[lane].EnableInClassList("hit", hit.hit);
+            var surface = lanes[lane]; surface.EnableInClassList("hit", hit.hit);
+            surface.schedule.Execute(() => surface.RemoveFromClassList("hit")).StartingIn(120);
             root.Focus();
         }
         private void PlayCard(string id)
@@ -611,5 +611,6 @@ namespace LastExit
         private void OnApplicationFocus(bool focused)
         { if (!focused && Session != null && !paused) PauseMenu(); }
         private void OnDisable() { if (audioSource != null) EndAudio(); PlayerPrefs.Save(); }
+        private void OnDestroy() { if (runtimePanel != null) Destroy(runtimePanel); }
     }
 }

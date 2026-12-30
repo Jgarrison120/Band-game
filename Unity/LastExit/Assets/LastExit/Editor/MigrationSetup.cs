@@ -7,6 +7,7 @@ using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UIElements;
 
 public static class MigrationSetup
 {
@@ -22,6 +23,19 @@ public static class MigrationSetup
 
     public static void Prepare()
     {
+        const string panelPath = "Assets/Resources/LastExit/UI/RuntimePanel.asset";
+        var panel = AssetDatabase.LoadAssetAtPath<PanelSettings>(panelPath);
+        if (panel == null)
+        {
+            panel = ScriptableObject.CreateInstance<PanelSettings>();
+            AssetDatabase.CreateAsset(panel, panelPath);
+        }
+        panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+        panel.referenceResolution = new Vector2Int(1280, 720);
+        panel.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
+        panel.match = .5f;
+        panel.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>("Assets/Resources/LastExit/UI/Theme.tss");
+        EditorUtility.SetDirty(panel);
         if (!File.Exists(ScenePath))
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
