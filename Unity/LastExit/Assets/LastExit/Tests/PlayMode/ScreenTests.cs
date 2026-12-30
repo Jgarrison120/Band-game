@@ -164,18 +164,24 @@ public sealed class ScreenTests
 
     private static void Press(VisualElement root, string text)
     {
-        var button = root.Query<Button>().ToList().First(b => b.text == text && b.enabledInHierarchy);
+        var button = root.Query<Button>().ToList().First(b => b.text == text && b.enabledInHierarchy && Visible(b));
         using (var e = NavigationSubmitEvent.GetPooled()) { e.target = button; button.SendEvent(e); }
     }
     private static void Fits(VisualElement root)
     {
         foreach (var button in root.Query<Button>().ToList())
         {
+            if (!Visible(button)) continue;
             Assert.That(button.worldBound.xMin, Is.GreaterThanOrEqualTo(root.worldBound.xMin - 1), button.text);
             Assert.That(button.worldBound.xMax, Is.LessThanOrEqualTo(root.worldBound.xMax + 1), button.text);
             Assert.That(button.worldBound.yMin, Is.GreaterThanOrEqualTo(root.worldBound.yMin - 1), button.text);
             Assert.That(button.worldBound.yMax, Is.LessThanOrEqualTo(root.worldBound.yMax + 1), button.text);
         }
+    }
+    private static bool Visible(VisualElement element)
+    {
+        for (var p = element; p != null; p = p.parent) if (p.resolvedStyle.display == DisplayStyle.None) return false;
+        return true;
     }
     private static void Capture(RenderTexture target, string name)
     {
@@ -225,6 +231,35 @@ public sealed class ScreenTests
             // BeginTour uses the same command as the booking button, without replacing a user's existing checkpoint through a confirmation dialog.
             game.BeginTour(); yield return null; yield return null; Fits(root); Capture(target, "last-exit-map");
             Assert.That(game.Run.crew.Count, Is.EqualTo(3));
+            Assert.That(root.ClassListContains("map-mode"), Is.True);
+            var fullMap = root.Q<PlacematFrame>();
+            Assert.That(fullMap.worldBound.width, Is.EqualTo(root.worldBound.width).Within(1));
+            Assert.That(fullMap.worldBound.height, Is.EqualTo(root.worldBound.height).Within(1));
+            Assert.That(root.Query<Button>().ToList().Any(b => b.text == "Sound"), Is.False);
+            Assert.That(root.Q(className: "paper-brand"), Is.Null);
+            var nextStop = game.Run.nodes[game.Rules.Current(game.Run).links[0]];
+            var nextPin = root.Q<Button>("tour-stop-" + nextStop.id);
+            var nextPins = root.Query<Button>(className: "next-stop").ToList();
+            foreach (var pin in nextPins) Assert.That(pin.worldBound.width, Is.GreaterThanOrEqualTo(48));
+            for (int a = 0; a < nextPins.Count; a++) for (int b = a + 1; b < nextPins.Count; b++)
+                Assert.That(Vector2.Distance(nextPins[a].worldBound.center, nextPins[b].worldBound.center), Is.GreaterThanOrEqualTo(50));
+            using (var hover = PointerEnterEvent.GetPooled()) { hover.target = nextPin; nextPin.SendEvent(hover); }
+            yield return null; yield return null;
+            var info = root.Q("stop-hover-card"); Assert.That(info, Is.Not.Null);
+            Assert.That(info.Q<Label>(className: "stop-card-title").text, Does.Contain(nextStop.city));
+            Assert.That(info.Q<Label>(className: "stop-card-trip").text, Does.Contain("Fuel $"));
+            Assert.That(info.worldBound.xMin, Is.GreaterThanOrEqualTo(root.worldBound.xMin));
+            Assert.That(info.worldBound.xMax, Is.LessThanOrEqualTo(root.worldBound.xMax));
+            Assert.That(info.worldBound.yMax, Is.LessThanOrEqualTo(root.worldBound.yMax));
+            Capture(target, "last-exit-stop-hover");
+            using (var leave = PointerLeaveEvent.GetPooled()) { leave.target = nextPin; nextPin.SendEvent(leave); }
+            Assert.That(root.Q("stop-hover-card"), Is.Null);
+            nextPin.Focus(); yield return null; Assert.That(root.Q("stop-hover-card"), Is.Not.Null);
+            int beforeDrive = game.Run.cash, expectedFuel = game.Rules.TravelCost(game.Run, nextStop).cost;
+            PressNamed(root, "tour-stop-" + nextStop.id); yield return new WaitForSecondsRealtime(1.7f);
+            Assert.That(game.Run.pos, Is.EqualTo(nextStop.id)); Assert.That(game.Run.cash, Is.EqualTo(beforeDrive - expectedFuel));
+            Assert.That(Checkpoint.Load(game.Data).pos, Is.EqualTo(nextStop.id));
+            Assert.That(root.Q("stop-hover-card"), Is.Null); Assert.That(root.ClassListContains("map-mode"), Is.False);
             Press(root, "Band & gear"); yield return null; yield return null; Fits(root); Capture(target, "last-exit-band");
             Press(root, "GEAR"); yield return null; yield return null; Fits(root);
             Press(root, "CARDS"); yield return null; yield return null; Fits(root);

@@ -60,7 +60,6 @@ namespace LastExit
             var header = Element("header");
             header.Add(Art("wordmark", "wordmark")); header.Add(Text("BAND TOUR ROGUELIKE", "eyebrow"));
             var utilities = Element("row utilities");
-            utilities.Add(Button("Sound", () => { audioSource.mute = !audioSource.mute; PlayerPrefs.SetInt("LastExit.Mute", audioSource.mute ? 1 : 0); }));
             utilities.Add(Button("Settings", Settings));
             header.Add(utilities); root.Add(header);
             screen = Element("screen"); root.Add(screen);
@@ -89,7 +88,8 @@ namespace LastExit
         }
         private void Display(string name, string title, string subtitle = "")
         {
-            StopPreview(); ScreenName = name; screen.Clear();
+            StopPreview(); HideStopCard(); ScreenName = name; root.EnableInClassList("map-mode", name == "map"); screen.Clear();
+            if (name == "map") return;
             var heading = Element("heading");
             var copy = Element("heading-copy"); copy.Add(Text(subtitle.ToUpperInvariant(), "eyebrow")); copy.Add(Text(title, "title")); heading.Add(copy);
             if (Run != null && name != "menu" && name != "setup")
@@ -313,31 +313,7 @@ namespace LastExit
             Soundcheck(panel);
         }
         private void Map()
-        {
-            var n = Rules.Current(Run);
-            Display("map", Data.Country(Run.country).name + " tour", $"Leg {Run.legNumber} · Stop {n.depth}/{Run.nodes.Last().depth} · {n.city} · {Run.routeName}");
-            var board = new RouteMap(Run, Rules);
-            activeMap = new PlacematFrame(board, !Run.mapOpened && motion); screen.Add(activeMap);
-            if (!Run.mapOpened) { Run.mapOpened = true; Save(); }
-            foreach (var stop in Run.nodes)
-            {
-                string symbol = stop.type == "show" ? "♪" : stop.type == "shop" ? "$" : stop.type == "event" ? "?" : stop.type == "start" ? "●" : "★";
-                var button = Button(symbol, () => Travel(stop.id), false, Rules.CanTravel(Run, stop.id));
-                button.tooltip = stop.city + " · " + stop.type;
-                button.AddToClassList("map-node"); if (Run.path.Contains(stop.id)) button.AddToClassList("visited");
-                board.AddAnchor(button, MapAtlas.Position(stop, Run.country, Run.mapLayoutVersion));
-            }
-            var choices = Actions(screen);
-            foreach (int id in n.links)
-            {
-                var dest = Run.nodes[id]; var trip = Rules.TravelCost(Run, dest);
-                choices.Add(Button(dest.city + " · " + dest.type + "\n" + trip.miles + " mi · $" + trip.cost + " fuel",
-                    () => Travel(id), true, Rules.CanTravel(Run, id)));
-            }
-            var actions = Actions(screen); actions.Add(Button("Booking contract", ContractPopup));
-            if (Rules.AtDesk(Run)) actions.Add(Button("Final booking desk", BookingDesk, true));
-            actions.Add(Button("Main menu", Menu));
-        }
+        { TourMapScreen(); }
         private void Travel(int id)
         {
             if (transition || (activeMap != null && activeMap.IsUnrolling) || !Rules.CanTravel(Run, id)) return;

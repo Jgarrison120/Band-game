@@ -173,6 +173,7 @@ public sealed class TourTests
                     starts.Add(route.nodes[0].city);
                     Assert.That(route.stops, Is.InRange(10, 15)); Assert.That(route.nodes.Last().depth, Is.EqualTo(route.stops));
                     Assert.That(route.nodes.Count(n => n.type == "final"), Is.EqualTo(1));
+                    Assert.That(route.nodes.GroupBy(n => n.depth).Count(g => g.Count() > 1), Is.LessThanOrEqualTo(3));
                     Assert.That(route.nodes[0].type, Is.EqualTo("start"));
                     foreach (var node in route.nodes)
                     {
@@ -210,6 +211,18 @@ public sealed class TourTests
         foreach (string id in new[] { "AK", "HI", "CA", "NY", "FL" }) Assert.That(atlas.Country("US").regions.Any(r => r.abbr == id && r.polygons.Length > 0));
         Assert.That(atlas.Country("CA").regions.Length, Is.EqualTo(13));
         foreach (string id in new[] { "YT", "NT", "NU" }) Assert.That(atlas.Country("CA").regions.Any(r => r.abbr == id));
+    }
+    [Test] public void CrowdedStopsAreSeparatedWithoutChangingSavedGeographyOrTravelCosts()
+    {
+        var tour = Fresh(); var coordinates = tour.nodes.Select(n => new Vector2(n.x, n.y)).ToArray();
+        var next = new System.Collections.Generic.HashSet<int>(tour.nodes[0].links);
+        int cost = rules.TravelCost(tour, tour.nodes[tour.nodes[0].links[0]]).cost;
+        var positions = TourMapLayout.SpaceStops(tour.nodes, _ => new Vector2(500, 350), new Rect(40, 100, 1100, 530), 0, next);
+        foreach (var p in positions.Values) Assert.That(new Rect(40, 100, 1100, 530).Contains(p), Is.True);
+        var ids = next.ToArray();
+        if (ids.Length > 1) Assert.That(Vector2.Distance(positions[ids[0]], positions[ids[1]]), Is.GreaterThan(50));
+        Assert.That(tour.nodes.Select(n => new Vector2(n.x, n.y)), Is.EqualTo(coordinates));
+        Assert.That(rules.TravelCost(tour, tour.nodes[tour.nodes[0].links[0]]).cost, Is.EqualTo(cost));
     }
     [Test] public void SongUnlocksArePermanentAndShopCanOnlySellItsOwnStock()
     {

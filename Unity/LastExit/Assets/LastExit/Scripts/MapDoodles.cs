@@ -8,7 +8,7 @@ namespace LastExit
     {
         public static void Draw(Painter2D p, Vector2 center, string kind, float scale)
         {
-            p.strokeColor = new Color(.48f, .27f, .18f, .8f); p.lineWidth = 1.1f;
+            p.strokeColor = new Color(.48f, .27f, .18f, .45f); p.lineWidth = .9f;
             void Line(params float[] xy)
             {
                 p.BeginPath();

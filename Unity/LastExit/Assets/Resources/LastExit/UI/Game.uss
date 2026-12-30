@@ -144,3 +144,31 @@ Button.lane-key { height: 33px; min-height: 28px; padding: 3px; margin: 0; borde
 .compact .roster-card .portrait { width: 42px; height: 53px; }
 .compact .recruit-candidate .portrait { width: 64px; height: 80px; }
 .compact .profile-portrait { width: 85px; height: 106px; }
+
+/* The selected tour uses the entire window as its placemat. */
+.map-mode .header, .map-mode .footer { display: none; }
+.map-mode .screen { padding: 0; }
+.map-mode .map-frame { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: 0; min-height: 0; }
+.map-toolbar { position: absolute; left: 16px; right: 16px; top: 12px; height: 75px; padding: 6px 10px; flex-direction: row; align-items: center; background-color: rgba(247, 230, 193, .94); border-bottom-width: 1px; border-bottom-color: rgba(122, 81, 51, .45); border-radius: 4px; }
+.dinner-logo { width: 128px; height: 55px; margin-right: 16px; flex-shrink: 0; }
+.map-location { flex-grow: 1; flex-shrink: 1; min-width: 120px; }
+.map-country-title { font-size: 18px; -unity-font-style: bold; color: rgb(85, 45, 30); }
+.map-progress { font-size: 12px; color: rgb(111, 76, 47); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-funds { font-size: 13px; -unity-font-style: bold; color: rgb(93, 51, 30); margin-right: 12px; }
+.map-toolbar > Button { min-height: 34px; padding: 5px 8px; font-size: 12px; flex-shrink: 0; }
+.map-instruction { position: absolute; bottom: 12px; left: 50%; width: 490px; margin-left: -245px; padding: 6px 10px; font-size: 13px; -unity-text-align: middle-center; color: rgb(84, 48, 32); background-color: rgba(250, 233, 196, .88); border-radius: 3px; }
+Button.map-stop { position: absolute; width: 36px; height: 36px; min-width: 0; min-height: 0; margin: -18px 0 0 -18px; padding: 0; border-width: 2px; border-radius: 22px; border-color: rgb(106, 77, 49); background-color: rgb(247, 229, 191); color: rgb(82, 51, 34); font-size: 21px; -unity-font-style: bold; }
+Button.map-stop:disabled { opacity: 1; }
+Button.map-stop.next-stop { width: 50px; height: 50px; margin: -25px 0 0 -25px; background-color: rgb(33, 86, 113); border-color: rgb(242, 235, 207); color: rgb(255, 245, 216); border-width: 3px; border-radius: 27px; font-size: 27px; }
+Button.map-stop.next-stop:hover, Button.map-stop.next-stop:focus { background-color: rgb(48, 118, 148); border-color: rgb(117, 52, 28); }
+Button.map-stop.visited-stop { background-color: rgb(123, 66, 39); color: rgb(254, 239, 205); }
+Button.map-stop.current-stop { width: 46px; height: 46px; margin: -23px 0 0 -23px; border-width: 3px; border-color: rgb(250, 237, 208); }
+Button.map-stop.locked-stop { background-color: rgb(135, 70, 44); }
+.stop-number { position: absolute; right: -8px; top: -10px; width: 23px; height: 20px; border-radius: 8px; border-width: 1px; border-color: rgb(114, 77, 46); background-color: rgb(252, 237, 205); color: rgb(86, 51, 31); font-size: 10px; -unity-font-style: bold; -unity-text-align: middle-center; }
+.map-stop-card { position: absolute; width: 310px; padding: 16px; border-width: 2px; border-color: rgb(122, 71, 42); border-radius: 5px; background-color: rgb(255, 244, 218); color: rgb(63, 40, 29); }
+.stop-card-title { font-size: 22px; -unity-font-style: bold; margin-bottom: 6px; }
+.stop-card-kind { font-size: 11px; letter-spacing: 1px; color: rgb(123, 73, 42); margin-bottom: 10px; }
+.stop-card-trip { font-size: 13px; -unity-font-style: bold; margin-bottom: 10px; }
+.stop-card-body { font-size: 13px; margin-bottom: 7px; }
+.stop-card-hint { font-size: 12px; -unity-font-style: bold; color: rgb(30, 92, 122); margin-top: 6px; }
+.paper-state { font-size: 12px; color: rgba(107, 77, 51, .68); }

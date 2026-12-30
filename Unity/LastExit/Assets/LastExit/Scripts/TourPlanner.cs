@@ -62,7 +62,7 @@ namespace LastExit
             for (int depth = 0; depth <= dates; depth++)
             {
                 var places = new List<MapPlace> { main[depth] };
-                if (depth > 0 && depth < dates)
+                if (depth == 1 || depth == dates / 2 || depth == dates - 2)
                 {
                     float t = Progress(main[depth], start, end);
                     float low = (Progress(main[depth - 1], start, end) + t) / 2;
