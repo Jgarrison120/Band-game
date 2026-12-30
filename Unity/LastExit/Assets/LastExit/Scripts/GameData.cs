@@ -40,8 +40,12 @@ namespace LastExit
     [Serializable] public sealed class Musician
     {
         public string name, role, genre;
+        public bool isPlayer;
         public int portrait, talent, stamina, maxStamina, charisma, home = -1;
         public List<string> styles = new List<string>();
+        public List<string> items = new List<string>();
+        public static string Instrument(string role) => role == "Vocals" ? "Microphone" : role == "Guitar" ? "Electric guitar" :
+            role == "Bass" ? "Bass guitar" : role == "Drums" ? "Drum kit" : "Keyboard";
     }
     [Serializable] public sealed class Stop
     {
@@ -50,6 +54,7 @@ namespace LastExit
         public string city, region, abbr, type, shop, encounter, effect, sceneGenre, recruitGenre, songReward;
         public List<int> links = new List<int>();
         public List<string> likes, dislikes, songStock;
+        public Musician candidate;
     }
     [Serializable] public sealed class Tour
     {
@@ -101,11 +106,22 @@ namespace LastExit
                         run.crew == null || run.crew.Count == 0 || !data.countries.Any(c => c.id == run.country) ||
                         !data.vehicles.Any(v => v.id == run.vehicle) || run.tracks == null ||
                         run.tracks.Any(id => !data.tracks.Any(t => t.id == id))) continue;
+                    UpgradeMembers(run);
                     return run;
                 }
                 catch (Exception error) { Debug.LogWarning("Checkpoint recovery: " + error.Message); }
             }
             return null;
+        }
+        public static void UpgradeMembers(Tour run)
+        {
+            foreach (var m in run.crew.Concat(run.nodes.Where(n => n.candidate != null).Select(n => n.candidate)))
+            {
+                if (m.items == null || m.items.Count == 0) m.items = new List<string> { Musician.Instrument(m.role) };
+                if (m.styles == null) m.styles = new List<string> { m.genre };
+            }
+            if (run.mode == "normal" && !run.crew.Any(m => m.isPlayer)) run.crew[0].isPlayer = true;
+            foreach (var m in run.crew.Where(m => m.isPlayer)) m.home = -1;
         }
     }
 }

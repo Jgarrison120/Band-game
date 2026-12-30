@@ -10,6 +10,95 @@ using UnityEngine.UIElements;
 
 public sealed class ScreenTests
 {
+    private static void PressNamed(VisualElement root, string name)
+    {
+        var button = root.Q<Button>(name);
+        Assert.That(button, Is.Not.Null, name); Assert.That(button.enabledInHierarchy, Is.True, name);
+        using (var e = NavigationSubmitEvent.GetPooled()) { e.target = button; button.SendEvent(e); }
+    }
+
+    [UnityTest] public IEnumerator CustomNormalFounderRosterCardsAndFullRecruitmentWorkWithoutScrolling()
+    {
+        string[] paths = { Checkpoint.PathName, Checkpoint.PathName + ".bak", Checkpoint.PathName + ".tmp" };
+        var originals = paths.Select(p => File.Exists(p) ? File.ReadAllBytes(p) : null).ToArray();
+        SceneManager.LoadScene("LastExit"); yield return null; yield return null;
+        var game = Object.FindAnyObjectByType<LastExitGame>(); var document = game.GetComponent<UIDocument>();
+        var root = document.rootVisualElement; var target = new RenderTexture(1280, 720, 0); target.Create();
+        document.panelSettings.targetTexture = target; document.panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
+        try
+        {
+            Press(root, "New tour");
+            Assert.That(root.Query<Button>().ToList().First(b => b.text == "Booking").enabledInHierarchy, Is.False);
+            Press(root, "Next"); yield return null; yield return null;
+            Assert.That(root.Query(className: "portrait-choice").ToList().Count, Is.EqualTo(8));
+            root.Q<TextField>("player-name").value = "Riley";
+            PressNamed(root, "portrait-5"); root.Q<DropdownField>("player-genre").value = "Folk";
+            root.Q<DropdownField>("player-role").value = "Bass";
+            yield return null; yield return null; Fits(root); Capture(target, "last-exit-character-creator");
+            Press(root, "Next"); yield return null; yield return null; Fits(root);
+            Assert.That(root.Query(className: "founder-card").ToList().Count, Is.EqualTo(3));
+            Assert.That(root.Query<Button>().ToList().First(b => b.text == "Next").enabledInHierarchy, Is.False);
+            var offered = root.Query(className: "founder-card").ToList().Select(c => c.Q<Label>(className: "card-title").text).ToArray();
+            Press(root, "Previous"); Press(root, "Next");
+            Assert.That(root.Query(className: "founder-card").ToList().Select(c => c.Q<Label>(className: "card-title").text), Is.EqualTo(offered));
+            PressNamed(root, "choose-bandmate-1"); yield return null; yield return null; Capture(target, "last-exit-bandmate-choice");
+            Press(root, "Next"); Press(root, "Next"); game.BeginTour(); yield return null; yield return null;
+            var player = game.Run.crew[0];
+            Assert.That(player.name, Is.EqualTo("Riley")); Assert.That(player.portrait, Is.EqualTo(5));
+            Assert.That(player.genre, Is.EqualTo("folk")); Assert.That(player.role, Is.EqualTo("Bass"));
+            Assert.That(player.isPlayer); Assert.That(player.items, Does.Contain("Bass guitar"));
+            Assert.That(game.Run.crew[1].name, Is.EqualTo(offered[1]));
+            Press(root, "Band & gear"); yield return null; yield return null;
+            Assert.That(root.Query(className: "roster-card").ToList().Count, Is.EqualTo(2));
+            PressNamed(root, "band-member-0"); yield return null; yield return null; Fits(root);
+            Assert.That(root.Q(className: "member-profile"), Is.Not.Null);
+            Assert.That(root.Query<Button>().ToList().Any(b => b.text == "Part ways"), Is.False);
+            Press(root, "Close"); PressNamed(root, "band-member-1"); Press(root, "Part ways"); Press(root, "Keep in band"); Press(root, "Close");
+            foreach (var source in game.Data.members)
+                if (game.Run.crew.Count < 6 && game.Run.crew.All(m => m.name != source.name)) game.Run.crew.Add(game.Rules.Member(source.id, "rock"));
+            game.Run.capacity = 6; game.RenderTour(); Press(root, "Band & gear");
+            yield return null; yield return null; Fits(root); Capture(target, "last-exit-full-roster");
+            Assert.That(root.Query(className: "roster-card").ToList().Count, Is.EqualTo(6));
+            var departing = game.Run.crew[1];
+            var stop = game.Run.nodes.First(n => n.type == "event" && n.links.Count > 0);
+            game.Run.pos = stop.id; game.Run.phase = "stop"; stop.encounter = "hitch";
+            stop.recruit = game.Data.members.First(m => m.name == departing.name).id;
+            game.RenderTour(); yield return null; yield return null; Fits(root); Capture(target, "last-exit-full-recruitment");
+            Assert.That(root.Query(className: "roster-card").ToList().Count, Is.EqualTo(6));
+            var guest = game.Rules.Candidate(game.Run); int cash = game.Run.cash;
+            Press(root, "View candidate"); yield return null; yield return null; Fits(root); Press(root, "Close");
+            PressNamed(root, "band-member-1"); yield return null; yield return null; Fits(root); Capture(target, "last-exit-member-card");
+            Press(root, "Styles & perks"); yield return null; yield return null; Fits(root); Press(root, "Items");
+            Press(root, "Part ways & recruit " + guest.name); yield return null; yield return null;
+            Assert.That(game.Run.crew.Count, Is.EqualTo(6)); Assert.That(game.Run.crew, Does.Contain(guest));
+            Assert.That(game.Run.crew.Contains(departing), Is.False); Assert.That(game.Run.cash, Is.EqualTo(cash));
+            var saved = Checkpoint.Load(game.Data);
+            Assert.That(saved.crew.Count, Is.EqualTo(6)); Assert.That(saved.crew.First(m => m.isPlayer).name, Is.EqualTo("Riley"));
+            Assert.That(saved.crew[0].items, Does.Contain("Bass guitar"));
+            game.Run.crew = new System.Collections.Generic.List<Musician> { player };
+            game.Run.crew.AddRange(game.Data.members.Where(m => m.role != "Drums").Take(5).Select(m => game.Rules.Member(m.id, "rock")));
+            game.Run.contract = game.Data.contracts.First(c => c.drummer).id;
+            game.Run.pos = game.Run.nodes.First(n => n.depth == game.Run.nodes.Last().depth - 1).id; game.Run.phase = "map";
+            game.RenderTour(); Press(root, "Final booking desk"); Press(root, "Inspect band & choose drummer replacement");
+            yield return null; yield return null; Fits(root); Capture(target, "last-exit-booking-roster");
+            Assert.That(root.Query(className: "roster-card").ToList().Count, Is.EqualTo(6));
+            PressNamed(root, "band-member-1"); yield return null; yield return null; Fits(root);
+            Press(root, "Part ways & hire drummer · $65");
+            Assert.That(game.Run.crew.Count, Is.EqualTo(6)); Assert.That(game.Run.crew.Any(m => m.role == "Drums"));
+            Assert.That(game.Run.crew[0], Is.SameAs(player)); Assert.That(game.Run.cash, Is.EqualTo(cash - 65));
+            Press(root, "Close"); Press(root, "Band & gear"); PressNamed(root, "band-member-2");
+            Press(root, "Part ways"); Press(root, "Confirm parting"); yield return null; yield return null; Fits(root);
+            Assert.That(game.Run.crew.Count, Is.EqualTo(5)); Assert.That(Checkpoint.Load(game.Data).crew.Count, Is.EqualTo(5));
+        }
+        finally
+        {
+            game.Menu(); document.panelSettings.targetTexture = null; target.Release(); Object.Destroy(target);
+            for (int i = 0; i < paths.Length; i++)
+                if (originals[i] == null) { if (File.Exists(paths[i])) File.Delete(paths[i]); }
+                else File.WriteAllBytes(paths[i], originals[i]);
+        }
+    }
+
     [UnityTest] public IEnumerator WindowModeChoicesPersistAcrossSceneReloadsAndSettingsStayWithinTheScreen()
     {
         const string key = "LastExit.WindowMode";
