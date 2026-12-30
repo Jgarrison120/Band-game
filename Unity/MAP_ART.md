@@ -1,6 +1,6 @@
 # Diner placemat map
 
-The game uses `LastExit/Assets/Resources/LastExit/Art/diner-placemat.png`, generated with the built-in **imagegen** tool. The original generated file was copied into the project without changing its transparency. Country boundaries, state/province labels, landmark doodles, interactive stops and crayon routes are native Unity drawings laid over the paper, so their positions share the same map coordinates.
+The original placemat is `LastExit/Assets/Resources/LastExit/Art/diner-placemat.png`, generated with the built-in **imagegen** tool. The original generated file was copied into the project without changing its transparency. Country boundaries, state/province labels, landmark doodles, interactive stops and crayon routes are native Unity drawings laid over the paper, so their positions share the same map coordinates.
 
 Final image prompt:
 
@@ -8,7 +8,7 @@ Final image prompt:
 
 ## Fullscreen placemat and DDs Dinner badge
 
-Both assets were made with the built-in **imagegen** tool and copied into the project with their alpha transparency preserved. The live tour uses the fullscreen paper; the three-route preview keeps the original wide paper. The fictional badge is a separate UI image so the lettering stays readable.
+Both assets were made with the built-in **imagegen** tool and copied into the project with their alpha transparency preserved. The live tour and the route preview beside the three tickets use the fullscreen paper. The fictional badge is a separate UI image so the lettering stays readable.
 
 Saved logo: `LastExit/Assets/Resources/LastExit/Art/dds-dinner-logo.png`. Mode: original image generation. Final prompt:
 

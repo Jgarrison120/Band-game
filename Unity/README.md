@@ -11,6 +11,8 @@ powershell -ExecutionPolicy Bypass -File .\Unity\unity.ps1 Open
 ## What is playable
 
 - Native Unity UI Toolkit menu, tour setup, country route map, travel, stop screens, shops, band inventory and show selection.
+- The [opening poster](OPENING_ART.md) fills the window. The van drives in once at launch and its sliding door reveals the menu. Click anywhere or press Space to skip. Turning off animation in **Settings** skips the intro on future launches.
+- [Tour setup](SETUP_ART.md) uses a gig flyer that updates with the band name, an artist pass for your character, and illustrated choices for bandmates and vehicles. Route tickets match the colors on the map. Compare all three contracts before booking the tour.
 - After choosing the country and vehicle, select one of **three complete itineraries** before booking the tour or visiting the first stop. U.S. itineraries have randomized departures and finish in **California, New York or Florida**. Canadian itineraries finish in **Vancouver, Toronto or Montreal**. Each itinerary keeps local branches between shows, shops and mystery stops.
 - Routes contain **10–15 playable stops**, plus their departure town: new tours have 10–12 stops and international legs have 13–15. Route cards preview estimated mileage and fuel cost. Every local branch advances toward the finale. The chosen route and any pending international choices are saved; returning to a screen does not reroll them.
 - The full-country map is a distressed diner placemat with state/province boundaries, landmark pen doodles, a coffee ring, ketchup stains and crayon route marks. U.S. maps include Alaska and Hawaii insets. Paper unrolls on its first viewing for each leg; the saved reveal flag prevents repeated animation. The motion setting also controls this animation. Existing tours keep their current route and travel costs.
@@ -58,6 +60,8 @@ Results and logs are in `Unity/LastExit/Logs`. Checks cover the tour rules, chec
 | `Assets/LastExit/Scripts/TourRules.cs` | Tour rules, events, economy, recruitment, shops and finale progression |
 | `Assets/LastExit/Scripts/RhythmSession.cs` | Beat scheduling, lane assignment, timing judgments, crowd and cards |
 | `Assets/LastExit/Scripts/LastExitGame.cs` | Screen flow, runtime UI, audio and input |
+| `Assets/LastExit/Scripts/TourSetup.cs` | New tour navigation, lineup choices, vehicles and contracts |
+| `Assets/Resources/LastExit/UI/TourSetup.uss` | Tour selection screens and compact layouts |
 | `Assets/LastExit/Scripts/RouteMap.cs` | Native country and route drawing |
 | `Assets/LastExit/Scripts/MapScreens.cs` | Initial and international three-route selection |
 | `Assets/LastExit/Scripts/TourPlanner.cs` | Random departures, allowed finales, 10–15-stop routes and distance estimates |

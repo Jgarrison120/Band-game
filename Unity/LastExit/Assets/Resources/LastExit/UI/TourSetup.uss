@@ -1,0 +1,225 @@
+/* Full-window gig poster. Keep these rules inside the booking flow. */
+.setup-mode .header, .setup-mode .footer { display: none; }
+.setup-mode .screen { padding: 0; }
+.booking-sheet {
+    --ink: rgb(28, 20, 15);
+    --ivory: rgb(253, 232, 193);
+    --paper: rgb(245, 214, 164);
+    --orange: rgb(255, 107, 43);
+    --rust: rgb(141, 48, 18);
+    position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+    -unity-background-scale-mode: stretch-to-fill;
+    padding: 18px 6% 20px; color: var(--ivory);
+}
+.booking-sheet Label { margin: 0; padding: 0; }
+.booking-sheet Button {
+    background-color: rgb(20, 17, 15); border-radius: 0; border-color: rgb(149, 128, 99);
+    border-width: 1px; color: var(--ivory); margin: 0; padding: 6px 10px;
+    font-size: 15px; -unity-font-style: bold;
+}
+.booking-sheet Button.primary { background-color: var(--orange); color: var(--ink); border-color: var(--orange); }
+.booking-sheet Button:disabled { color: rgb(165, 151, 127); border-color: rgb(74, 64, 54); background-color: rgb(26, 23, 20); opacity: 1; }
+.booking-sheet Button:enabled:hover, .booking-sheet Button:focus {
+    background-color: var(--ivory); color: var(--ink); border-color: var(--orange);
+}
+.booking-top, .booking-nav, .booking-lead, .booking-steps, .starter-genres, .country-row,
+.booking-figures, .contract-term, .route-caption { flex-direction: row; align-items: center; flex-shrink: 0; }
+.booking-top { height: 60px; padding-bottom: 12px; border-bottom-width: 2px; border-color: rgba(255, 220, 174, .46); }
+.booking-logo { width: 150px; height: 42px; flex-shrink: 0; }
+.booking-top > Button { margin-left: 12px; padding: 4px 16px; }
+.booking-steps { flex-grow: 1; flex-shrink: 1; margin: 0 2%; }
+.booking-sheet .booking-steps > Button {
+    flex-grow: 1; flex-basis: 0; height: 37px; margin: 0 2px; padding: 3px 1px;
+    background-color: transparent; border-width: 0; white-space: nowrap;
+}
+.booking-sheet .booking-steps > Button:disabled { color: rgb(153, 140, 121); }
+.booking-sheet .booking-steps > Button.primary { background-color: var(--orange); rotate: -1.5deg; }
+.booking-sheet .booking-steps > Button:enabled:hover, .booking-sheet .booking-steps > Button:focus { background-color: var(--ivory); }
+.booking-lead { height: 82px; }
+.step-number { color: var(--orange); font-size: 17px; -unity-font-style: bold; letter-spacing: 1px; }
+.booking-lead .booking-heading { margin: 0 20px; font-size: 32px; -unity-font-style: bold-and-italic; }
+.booking-lead .booking-detail { color: rgb(226, 206, 176); flex-shrink: 1; flex-grow: 1; font-size: 15px; }
+.booking-body { flex-grow: 1; flex-basis: 0; min-height: 0; margin: 0 0 16px; }
+.booking-nav { height: 64px; border-top-width: 1px; border-color: rgba(255, 220, 174, .5); padding-top: 14px; }
+.booking-summary, .leg-summary { flex-grow: 1; -unity-text-align: middle-center; font-size: 14px; color: var(--paper); }
+.booking-sheet .booking-summary, .booking-sheet .leg-summary { flex-shrink: 1; padding: 0 12px; }
+.booking-sheet .booking-nav > Button { min-width: 146px; height: 44px; font-size: 17px; -unity-font-style: bold-and-italic; }
+.booking-sheet .booking-nav > Button.primary { rotate: -1deg; min-width: 172px; }
+.booking-sheet .booking-nav > Button.primary:disabled { rotate: 0deg; }
+.booking-paper { -unity-background-scale-mode: stretch-to-fill; color: var(--ink); }
+.booking-sheet Button.booking-option {
+    flex-direction: column; align-items: stretch; justify-content: center;
+    border-width: 0; background-color: transparent; padding: 0;
+}
+.booking-sheet Button.booking-paper { color: var(--ink); background-color: transparent; }
+.booking-sheet Button.booking-paper:enabled:hover, .booking-sheet Button.booking-paper:focus {
+    background-color: transparent; -unity-background-image-tint-color: rgb(255, 227, 192);
+}
+.booking-sheet Button.booking-paper:disabled { opacity: .7; }
+.booking-sheet Button.booking-paper.selected { -unity-background-image-tint-color: rgb(255, 246, 230); }
+.booking-sheet .booking-mark {
+    margin-top: 10px; height: 36px; font-size: 13px; letter-spacing: 1px; -unity-font-style: bold;
+    -unity-text-align: middle-center; color: var(--ivory); background-color: var(--ink);
+}
+.booking-sheet .selected .booking-mark { color: var(--ink); background-color: var(--orange); rotate: -1deg; }
+.booking-sheet Button.booking-paper:enabled:hover .booking-mark, .booking-sheet Button.booking-paper:focus .booking-mark {
+    color: var(--ink); background-color: rgb(255, 147, 77);
+}
+
+/* The band's name is typeset into a changing tour flyer. */
+.band-options { flex-direction: row; justify-content: space-around; }
+.band-flyer { width: 35%; max-width: 425px; padding: 24px; rotate: -3deg; align-items: center; }
+.band-flyer .flyer-kicker, .band-flyer .flyer-bill {
+    width: 100%; color: var(--ink); font-size: 13px; letter-spacing: 2px;
+    -unity-font-style: bold; -unity-text-align: middle-center;
+}
+.band-flyer .flyer-headline {
+    width: 100%; margin: 8px 0; height: 56px; -unity-font-style: bold-and-italic;
+    -unity-text-align: middle-center; overflow: hidden; border-top-width: 3px; border-bottom-width: 1px; border-color: var(--ink);
+}
+.flyer-mic { width: 100%; flex-grow: 1; flex-basis: 0; min-height: 0; }
+.band-flyer .flyer-bill { background-color: var(--ink); color: var(--paper); padding: 6px 0; font-size: 12px; }
+.band-fields { width: 55%; justify-content: center; }
+.band-fields .booking-label { margin-bottom: 7px; font-size: 13px; color: var(--paper); letter-spacing: 2px; -unity-font-style: bold; }
+.booking-sheet .unity-base-field { margin: 0; padding: 0; min-height: 0; flex-shrink: 0; }
+.booking-sheet .unity-base-field__input {
+    margin: 0; padding: 4px 11px; background-color: var(--ivory); border-radius: 0;
+    border-color: rgb(121, 90, 58); border-width: 0 0 2px 0; min-height: 39px; color: var(--ink);
+}
+.booking-sheet .unity-base-field__input:hover, .booking-sheet .unity-base-field__input:focus { border-color: var(--orange); }
+.band-fields #band-name { margin-bottom: 21px; }
+.band-fields #band-name .unity-base-field__input { font-size: 23px; min-height: 47px; -unity-font-style: bold; }
+.booking-sheet Button.mode-choice, .booking-sheet Button.country-choice {
+    flex-direction: row; align-items: center; border-width: 2px; padding: 13px 17px;
+    margin: 0 0 10px; background-color: rgba(31, 25, 20, .93); border-color: rgb(147, 127, 100);
+}
+.booking-sheet Button.mode-choice.selected, .booking-sheet Button.country-choice.selected {
+    background-color: var(--orange); color: var(--ink); border-color: var(--orange);
+}
+.booking-sheet Button.mode-choice:hover, .booking-sheet Button.mode-choice:focus,
+.booking-sheet Button.country-choice:hover, .booking-sheet Button.country-choice:focus {
+    background-color: var(--ivory); color: var(--ink); border-color: var(--orange);
+}
+.mode-choice .mode-star { font-size: 28px; width: 44px; -unity-text-align: middle-left; }
+.mode-copy { flex-grow: 1; flex-shrink: 1; }
+.booking-sheet .mode-heading { font-size: 22px; -unity-font-style: bold-and-italic; -unity-text-align: middle-left; }
+.booking-sheet .mode-detail { margin-top: 4px; font-size: 15px; -unity-font-style: normal; -unity-text-align: middle-left; white-space: normal; }
+.starter-genres { margin: 6px -3px; }
+.booking-sheet .starter-genres > Button { flex-grow: 1; flex-basis: 0; margin: 0 3px; padding: 4px; }
+.booking-sheet .genre-notes { font-size: 14px; margin-top: 8px; -unity-text-align: middle-center; }
+
+/* Contact sheet and printed artist passes. */
+.character-editor, .pass-row, .route-layout { flex-direction: row; }
+.portrait-gallery {
+    width: 56%; margin-right: 2%; flex-direction: row; flex-wrap: wrap;
+    justify-content: center; align-content: center;
+}
+.booking-sheet Button.portrait-choice {
+    width: 23%; height: 43%; padding: 4px; margin: 4px;
+    background-color: var(--paper); border-width: 0;
+}
+.booking-sheet Button.portrait-choice.selected { background-color: var(--orange); padding: 7px; rotate: -2deg; }
+.booking-sheet Button.portrait-choice:hover, .booking-sheet Button.portrait-choice:focus { background-color: var(--orange); }
+.portrait-choice .portrait { width: 100%; height: 100%; border-width: 0; }
+.portrait-star {
+    position: absolute; top: 0; right: 0; width: 31px; height: 31px;
+    color: var(--ink); background-color: var(--orange); font-size: 20px; -unity-text-align: middle-center;
+}
+.character-fields { flex-grow: 1; flex-basis: 0; justify-content: center; padding: 22px 35px; }
+.character-fields .pass-heading { font-size: 26px; -unity-font-style: bold-and-italic; letter-spacing: 2px; margin-bottom: 9px; }
+.character-fields .unity-base-field { margin: 5px 0; }
+.character-fields .unity-base-field__label { color: var(--ink); min-width: 116px; -unity-font-style: bold; }
+.character-fields .genre-notes { font-size: 14px; -unity-font-style: bold; }
+.character-fields .pass-note { margin-top: 13px; color: rgb(91, 57, 32); font-size: 13px; -unity-text-align: middle-center; }
+.booking-sheet .booking-figures {
+    border-top-width: 1px; border-bottom-width: 1px; border-color: rgb(89, 63, 46);
+    margin: 11px 0; padding: 6px 0;
+}
+.booking-figure { flex-grow: 1; flex-basis: 0; align-items: center; }
+.figure-number { font-size: 23px; -unity-font-style: bold; }
+.figure-label { font-size: 11px; letter-spacing: 1px; -unity-font-style: bold; }
+.pass-row { flex-grow: 1; flex-basis: 0; min-height: 0; }
+.booking-sheet .pass-row > Button.booking-paper {
+    flex-grow: 1; flex-basis: 0; min-width: 0; margin: 0 5px;
+    padding: 23px 28px; justify-content: space-between;
+}
+.booking-sheet .pass-row > Button.selected { rotate: -1deg; }
+.booking-sheet .pass-row .card-title {
+    font-size: 24px; -unity-font-style: bold-and-italic; -unity-text-align: middle-center; color: var(--ink);
+}
+.booking-sheet .founder-card > .portrait {
+    align-self: center; width: 152px; height: 44%; max-height: 186px; border-width: 3px;
+    border-color: var(--ink); margin-bottom: 8px;
+}
+.pass-role, .pass-track, .vehicle-perk { font-size: 15px; -unity-font-style: normal; -unity-text-align: middle-center; }
+.pass-role { color: var(--rust); -unity-font-style: bold; }
+.country-row { margin: 0 10px; }
+.booking-sheet Button.country-choice {
+    flex-grow: 1; flex-basis: 0; flex-direction: column; margin: 0 5px 14px; padding: 8px;
+}
+.country-choice .mode-heading { font-size: 19px; }
+.country-choice .mode-detail { font-size: 14px; }
+.vehicle-photo { width: 100%; height: 35%; margin-bottom: 5px; background-color: rgb(30, 29, 25); }
+.vehicle-card .vehicle-perk { height: 40px; font-size: 14px; }
+.vehicle-card .booking-figures { margin: 5px 0; padding: 3px 0; }
+
+/* Route tickets use the same ink as their lines on the placemat. */
+.route-layout .map-frame { flex-grow: 1; flex-basis: 0; min-width: 0; margin: 3px 14px 3px 0; background-color: transparent; }
+.route-layout .paper-state { margin-left: -16px; font-size: 10px; }
+.route-choices { width: 34%; min-width: 325px; }
+.booking-sheet Button.route-choice {
+    flex-grow: 1; flex-basis: 0; padding: 9px 24px; margin: 2px 0;
+    -unity-text-align: middle-left;
+}
+.booking-sheet Button.route-choice.selected { -unity-background-image-tint-color: rgb(255, 163, 92); rotate: -1deg; }
+.route-caption .route-code { width: 38px; height: 31px; margin-right: 11px; color: var(--ivory); -unity-text-align: middle-center; }
+.route-title { font-size: 19px; -unity-font-style: bold-and-italic; flex-grow: 1; }
+.route-star { font-size: 23px; }
+.route-choice .route-stops { font-size: 16px; margin: 8px 0 4px; }
+.route-copy { font-size: 14px; -unity-font-style: normal; }
+.contract-card .contract-reward {
+    font-size: 28px; letter-spacing: 1px; color: var(--rust); -unity-font-style: bold-and-italic;
+    -unity-text-align: middle-center;
+}
+.contract-card .terms-heading {
+    font-size: 12px; letter-spacing: 2px; margin: 9px 0 5px; padding: 6px 0; -unity-text-align: middle-center;
+    border-color: var(--ink); border-top-width: 2px; border-bottom-width: 1px;
+}
+.contract-term { justify-content: space-between; }
+.term-label { -unity-font-style: normal; }
+.term-value { -unity-font-style: bold; }
+.setup-mode .modal { background-color: rgb(26, 21, 18); border-color: rgb(231, 106, 48); }
+.setup-mode .modal DropdownField .unity-base-field__input { background-color: rgb(253, 232, 193); color: rgb(28, 20, 15); }
+.setup-mode .modal .section-title { color: rgb(255, 222, 171); -unity-font-style: bold-and-italic; }
+.setup-mode .modal Button { background-color: rgb(26, 21, 18); border-radius: 0; border-color: rgb(218, 184, 139); }
+.setup-mode .modal Button.primary, .setup-mode .modal Button:hover, .setup-mode .modal Button:focus {
+    color: rgb(30, 19, 12); background-color: rgb(255, 117, 54); border-color: rgb(255, 117, 54);
+}
+
+/* Short windows keep the bottom navigation and every choice in view. */
+.compact .booking-sheet { padding: 8px 5% 10px; }
+.compact .booking-top { height: 45px; padding-bottom: 5px; }
+.compact .booking-logo { width: 116px; height: 32px; }
+.compact .booking-top Button { font-size: 13px; padding: 3px; }
+.compact .booking-lead { height: 59px; }
+.compact .booking-heading { font-size: 24px; }
+.compact .booking-detail, .compact .booking-summary { font-size: 13px; }
+.compact .booking-nav { height: 48px; padding-top: 6px; }
+.compact .booking-body { margin-bottom: 9px; }
+.compact .band-fields #band-name { margin-bottom: 10px; }
+.compact .band-fields .booking-label, .compact .booking-sheet Button.mode-choice { margin-bottom: 5px; }
+.compact .booking-sheet Button.mode-choice { padding: 6px 12px; }
+.compact .booking-sheet .mode-heading { font-size: 18px; }
+.compact .booking-sheet .mode-detail, .compact .booking-sheet .genre-notes { font-size: 13px; }
+.compact .character-fields { padding: 12px 24px; }
+.compact .character-fields .unity-base-field { margin: 2px 0; }
+.compact .character-fields .unity-base-field__input { min-height: 32px; }
+.compact .booking-sheet .pass-row > Button.booking-paper { padding: 14px 20px; }
+.compact .booking-sheet .pass-row .card-title { font-size: 20px; }
+.compact .booking-sheet .booking-figures { padding: 2px 0; margin: 5px 0; }
+.compact .booking-sheet .booking-mark { height: 30px; margin-top: 5px; }
+.compact .booking-sheet .founder-card > .portrait { height: 40%; width: 118px; }
+.compact .booking-sheet .terms-heading { padding: 3px 0; margin: 5px 0 3px; }
+.compact .contract-reward { font-size: 22px; }
+.compact .booking-sheet Button.country-choice { padding: 5px; margin-bottom: 5px; }
+.compact .booking-sheet .vehicle-photo { height: 30%; }

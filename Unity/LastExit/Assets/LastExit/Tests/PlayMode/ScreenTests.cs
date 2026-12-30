@@ -10,6 +10,11 @@ using UnityEngine.UIElements;
 
 public sealed class ScreenTests
 {
+    private static void SkipOpening(VisualElement root)
+    {
+        if (root.Q<Button>("skip-intro") != null) PressNamed(root, "skip-intro");
+    }
+
     private static void PressNamed(VisualElement root, string name)
     {
         var button = root.Q<Button>(name);
@@ -29,7 +34,16 @@ public sealed class ScreenTests
         document.panelSettings.targetTexture = target; document.panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
         try
         {
-            Press(root, "New tour");
+            var skip = root.Q<Button>("skip-intro");
+            Assert.That(skip, Is.Not.Null);
+            using (var space = KeyDownEvent.GetPooled(' ', KeyCode.Space, EventModifiers.None))
+            { space.target = skip; skip.SendEvent(space); }
+            Assert.That(game.ScreenName, Is.EqualTo("menu"));
+            Assert.That(root.Q("skip-intro"), Is.Null);
+            Press(root, "NEW TOUR");
+            yield return null; yield return null; Fits(root); Capture(target, "last-exit-setup-band");
+            root.Q<TextField>("band-name").value = "Satellite Kids";
+            Assert.That(root.Q<Label>(className: "flyer-headline").text, Is.EqualTo("SATELLITE KIDS"));
             Assert.That(root.Query<Button>().ToList().First(b => b.text == "Booking").enabledInHierarchy, Is.False);
             Press(root, "Next"); yield return null; yield return null;
             Assert.That(root.Query(className: "portrait-choice").ToList().Count, Is.EqualTo(8));
@@ -44,14 +58,23 @@ public sealed class ScreenTests
             Press(root, "Previous"); Press(root, "Next");
             Assert.That(root.Query(className: "founder-card").ToList().Select(c => c.Q<Label>(className: "card-title").text), Is.EqualTo(offered));
             PressNamed(root, "choose-bandmate-1"); yield return null; yield return null; Capture(target, "last-exit-bandmate-choice");
-            Press(root, "Next"); Press(root, "Next"); yield return null; yield return null;
+            Press(root, "Next"); PressNamed(root, "vehicle-wagon");
+            yield return null; yield return null; Fits(root); Capture(target, "last-exit-setup-country");
+            Press(root, "Next"); yield return null; yield return null;
             Assert.That(root.Query(className: "route-choice").ToList().Count, Is.EqualTo(3));
             Assert.That(root.Query<Button>().ToList().First(b => b.text == "Next").enabledInHierarchy, Is.False);
             Assert.That(root.Query<PlacematFrame>().ToList().Single().IsUnrolling, Is.True);
             yield return new WaitForSecondsRealtime(1.25f);
             Assert.That(root.Query<PlacematFrame>().ToList().Single().IsUnrolling, Is.False);
             Fits(root); Capture(target, "last-exit-route-picker");
-            PressNamed(root, "route-choice-1"); Press(root, "Next"); game.BeginTour(); yield return null; yield return null;
+            PressNamed(root, "route-choice-1"); Press(root, "Next"); PressNamed(root, "contract-theater");
+            yield return null; yield return null; Fits(root); Capture(target, "last-exit-setup-booking");
+            Press(root, "Route"); yield return null; yield return null;
+            Assert.That(root.Q<Button>("route-choice-1").ClassListContains("selected"));
+            Capture(target, "last-exit-route-selected");
+            Press(root, "Next"); game.BeginTour(); yield return null; yield return null;
+            Assert.That(game.Run.name, Is.EqualTo("Satellite Kids"));
+            Assert.That(game.Run.vehicle, Is.EqualTo("wagon")); Assert.That(game.Run.contract, Is.EqualTo("theater"));
             Assert.That(game.Run.nodes.Last().abbr, Is.EqualTo("NY")); Assert.That(game.Run.mapOpened, Is.True);
             var player = game.Run.crew[0];
             Assert.That(player.name, Is.EqualTo("Riley")); Assert.That(player.portrait, Is.EqualTo(5));
@@ -126,9 +149,47 @@ public sealed class ScreenTests
         }
     }
 
+    [UnityTest] public IEnumerator CompactSetupKeepsChoicesInViewAndRechecksRoutesWhenCountryChanges()
+    {
+        SceneManager.LoadScene("LastExit"); yield return null; yield return null;
+        var document = Object.FindAnyObjectByType<LastExitGame>().GetComponent<UIDocument>();
+        var root = document.rootVisualElement;
+        var target = new RenderTexture(1024, 576, 0); target.Create();
+        document.panelSettings.targetTexture = target;
+        document.panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
+        try
+        {
+            SkipOpening(root); Press(root, "NEW TOUR"); PressNamed(root, "mode-starter");
+            root.Q<TextField>("band-name").value = "The Last Bus Out of Albuquerque";
+            yield return null; yield return null; Fits(root); Capture(target, "last-exit-small-starter");
+            PressNamed(root, "mode-normal"); Press(root, "Next");
+            yield return null; yield return null; Fits(root); Capture(target, "last-exit-small-artist");
+            Press(root, "Next"); PressNamed(root, "choose-bandmate-0");
+            yield return null; yield return null; Fits(root);
+            Press(root, "Next"); PressNamed(root, "vehicle-bus");
+            yield return null; yield return null; Fits(root); Capture(target, "last-exit-small-country");
+            Press(root, "Next"); PressNamed(root, "route-choice-2"); Press(root, "Country");
+            PressNamed(root, "country-CA");
+            Assert.That(root.Query<Button>().ToList().First(b => b.text == "Booking").enabledInHierarchy, Is.False);
+            Assert.That(root.Q<Button>("vehicle-bus").ClassListContains("selected"));
+            Press(root, "Next");
+            Assert.That(root.Query<Button>().ToList().First(b => b.text == "Next").enabledInHierarchy, Is.False);
+            PressNamed(root, "route-choice-0"); yield return null; yield return null; Fits(root);
+            Press(root, "Next"); PressNamed(root, "contract-festival");
+            yield return null; yield return null; Fits(root); Capture(target, "last-exit-small-booking");
+            Assert.That(root.Q<Label>(className: "booking-summary").text, Does.Contain("Vancouver"));
+        }
+        finally
+        {
+            document.panelSettings.targetTexture = null; target.Release(); Object.Destroy(target);
+        }
+    }
+
     [UnityTest] public IEnumerator WindowModeChoicesPersistAcrossSceneReloadsAndSettingsStayWithinTheScreen()
     {
         const string key = "LastExit.WindowMode";
+        const string motionKey = "LastExit.Motion";
+        bool hadMotion = PlayerPrefs.HasKey(motionKey); int originalMotion = PlayerPrefs.GetInt(motionKey);
         bool hadMode = PlayerPrefs.HasKey(key); int original = PlayerPrefs.GetInt(key);
         var editorMode = Screen.fullScreenMode; int editorWidth = Screen.width, editorHeight = Screen.height;
         try
@@ -136,7 +197,8 @@ public sealed class ScreenTests
             PlayerPrefs.DeleteKey(key);
             SceneManager.LoadScene("LastExit"); yield return null; yield return null;
             var root = Object.FindAnyObjectByType<LastExitGame>().GetComponent<UIDocument>().rootVisualElement;
-            Press(root, "Settings"); yield return null; yield return null;
+            SkipOpening(root); Press(root, "SETTINGS"); yield return null; yield return null;
+            root.Query<Toggle>().ToList().First(t => t.label.StartsWith("Animate")).value = false;
             var choice = root.Q<DropdownField>("window-mode");
             Assert.That(choice.choices, Is.EqualTo(new[] { "Windowed", "Borderless", "Fullscreen" }));
             Assert.That(choice.value, Is.EqualTo("Windowed")); Fits(root);
@@ -148,7 +210,8 @@ public sealed class ScreenTests
             Press(root, "Close");
             SceneManager.LoadScene("LastExit"); yield return null; yield return null;
             root = Object.FindAnyObjectByType<LastExitGame>().GetComponent<UIDocument>().rootVisualElement;
-            Press(root, "Settings"); yield return null; yield return null;
+            Assert.That(root.Q("skip-intro"), Is.Null);
+            Press(root, "SETTINGS"); yield return null; yield return null;
             Assert.That(root.Q<DropdownField>("window-mode").value, Is.EqualTo("Borderless")); Fits(root);
 #if UNITY_EDITOR
             Assert.That(Screen.fullScreenMode, Is.EqualTo(editorMode));
@@ -158,6 +221,7 @@ public sealed class ScreenTests
         finally
         {
             if (hadMode) PlayerPrefs.SetInt(key, original); else PlayerPrefs.DeleteKey(key);
+            if (hadMotion) PlayerPrefs.SetInt(motionKey, originalMotion); else PlayerPrefs.DeleteKey(motionKey);
             PlayerPrefs.Save();
         }
     }
@@ -191,6 +255,58 @@ public sealed class ScreenTests
         File.WriteAllBytes(Path.Combine(Application.dataPath, "../Library/" + name + ".png"), image.EncodeToPNG());
         Object.Destroy(image); RenderTexture.active = previous;
     }
+    [UnityTest] public IEnumerator OpeningDrivesInAndRevealsUsableOptionsOnce()
+    {
+        const string key = "LastExit.Motion";
+        bool hadMotion = PlayerPrefs.HasKey(key); int original = PlayerPrefs.GetInt(key);
+        PlayerPrefs.SetInt(key, 1);
+        var target = new RenderTexture(1280, 720, 0); target.Create();
+        UIDocument document = null;
+        try
+        {
+            SceneManager.LoadScene("LastExit"); yield return null;
+            var game = Object.FindAnyObjectByType<LastExitGame>();
+            document = game.GetComponent<UIDocument>();
+            document.panelSettings.targetTexture = target;
+            document.panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
+            yield return null; yield return null;
+            var root = document.rootVisualElement;
+            var actions = root.Q("opening-actions");
+            var door = root.Q("sliding-door");
+            Assert.That(actions.enabledInHierarchy, Is.False);
+            Assert.That(door.worldBound.center.x, Is.GreaterThan(root.worldBound.center.x));
+            Assert.That(door.worldBound.Contains(actions.worldBound.center));
+            yield return new WaitForSecondsRealtime(.52f);
+            Capture(target, "last-exit-drive-in");
+            yield return new WaitForSecondsRealtime(.93f);
+            Capture(target, "last-exit-van-arrived");
+            Assert.That(door.worldBound.center.x, Is.EqualTo(root.worldBound.center.x).Within(42));
+            yield return new WaitForSecondsRealtime(.58f);
+            Capture(target, "last-exit-door-slide");
+            yield return new WaitForSecondsRealtime(.52f);
+            Assert.That(root.Q("skip-intro"), Is.Null);
+            Assert.That(actions.enabledInHierarchy);
+            Assert.That(door.worldBound.xMin, Is.GreaterThanOrEqualTo(actions.worldBound.xMax));
+            Assert.That(actions.Query<Button>().ToList().Count, Is.EqualTo(6));
+            foreach (var button in actions.Query<Button>().ToList())
+                Assert.That(actions.worldBound.Contains(button.worldBound.center), button.text);
+            Fits(root); Capture(target, "last-exit-menu");
+            Press(root, "HOW TO PLAY"); Press(root, "Close");
+            Press(root, "NEW TOUR"); yield return null; yield return null;
+            Assert.That(game.ScreenName, Is.EqualTo("setup"));
+            Press(root, "Main menu"); yield return null; yield return null;
+            Assert.That(root.Q("skip-intro"), Is.Null);
+            Press(root, "PRACTICE"); Press(root, "Close");
+        }
+        finally
+        {
+            if (document != null) document.panelSettings.targetTexture = null;
+            target.Release(); Object.Destroy(target);
+            if (hadMotion) PlayerPrefs.SetInt(key, original); else PlayerPrefs.DeleteKey(key);
+            PlayerPrefs.Save();
+        }
+    }
+
     [UnityTest] public IEnumerator MainMenuAndPracticeUseNativeUiWithoutChangingTourCheckpoint()
     {
         SceneManager.LoadScene("LastExit"); yield return null; yield return null;
@@ -223,14 +339,17 @@ public sealed class ScreenTests
         document.panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
         try
         {
-            yield return null; yield return null; Fits(root); Capture(target, "last-exit-menu");
-            Press(root, "New tour"); yield return null; yield return null; Fits(root);
-            Press(root, "Starter · shared trio"); Press(root, "Next"); yield return null; yield return null; Fits(root);
+            SkipOpening(root); yield return null; yield return null; Fits(root);
+            Press(root, "NEW TOUR"); yield return null; yield return null; Fits(root);
+            PressNamed(root, "mode-starter"); Press(root, "Rock");
+            yield return null; yield return null; Fits(root); Capture(target, "last-exit-setup-starter");
+            Press(root, "Next"); yield return null; yield return null; Fits(root);
             Press(root, "Next"); yield return null; yield return null; Fits(root);
             PressNamed(root, "route-choice-0"); Press(root, "Next"); yield return null; yield return null;
             // BeginTour uses the same command as the booking button, without replacing a user's existing checkpoint through a confirmation dialog.
             game.BeginTour(); yield return null; yield return null; Fits(root); Capture(target, "last-exit-map");
             Assert.That(game.Run.crew.Count, Is.EqualTo(3));
+            Assert.That(game.Run.crew.All(m => m.genre == "rock"));
             Assert.That(root.ClassListContains("map-mode"), Is.True);
             var fullMap = root.Q<PlacematFrame>();
             Assert.That(fullMap.worldBound.width, Is.EqualTo(root.worldBound.width).Within(1));

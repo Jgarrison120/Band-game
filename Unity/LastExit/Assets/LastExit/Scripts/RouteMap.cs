@@ -21,7 +21,6 @@ namespace LastExit
         public RouteMap(Tour run, TourRules rules) : this(run.country)
         {
             this.run = run; this.rules = rules;
-            style.backgroundImage = new StyleBackground(Resources.Load<Texture2D>("LastExit/Art/diner-placemat-fullscreen"));
             generateVisualContent += Draw;
         }
         public RouteMap(string country, List<TourRoute> routes, int selected) : this(country)
@@ -29,7 +28,7 @@ namespace LastExit
         private RouteMap(string id)
         {
             country = MapAtlas.Load().Country(id); AddToClassList("placemat-board");
-            style.backgroundImage = new StyleBackground(Resources.Load<Texture2D>("LastExit/Art/diner-placemat"));
+            style.backgroundImage = new StyleBackground(Resources.Load<Texture2D>("LastExit/Art/diner-placemat-fullscreen"));
             var points = country.regions.Where(r => id != "US" || (r.abbr != "AK" && r.abbr != "HI"))
                 .SelectMany(r => r.polygons).SelectMany(p => p.points).ToArray();
             countryBounds = Rect.MinMaxRect(points.Min(p => p.x), points.Min(p => p.y), points.Max(p => p.x), points.Max(p => p.y));
@@ -81,7 +80,8 @@ namespace LastExit
         private Vector2 LabelPosition(Vector2 point, string region)
         {
             var p = Position(point, region);
-            p.x = Mathf.Clamp(p.x, 18, Mathf.Max(18, contentRect.width - 18));
+            float inset = run == null ? 30 : 18;
+            p.x = Mathf.Clamp(p.x, inset, Mathf.Max(inset, contentRect.width - inset));
             p.y = Mathf.Clamp(p.y, run != null ? 96 : 10, Mathf.Max(96, contentRect.height - 25));
             return p;
         }
