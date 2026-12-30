@@ -19,6 +19,8 @@ public sealed class ScreenTests
 
     [UnityTest] public IEnumerator CustomNormalFounderRosterCardsAndFullRecruitmentWorkWithoutScrolling()
     {
+        bool hadMotion = PlayerPrefs.HasKey("LastExit.Motion"); int originalMotion = PlayerPrefs.GetInt("LastExit.Motion");
+        PlayerPrefs.SetInt("LastExit.Motion", 1);
         string[] paths = { Checkpoint.PathName, Checkpoint.PathName + ".bak", Checkpoint.PathName + ".tmp" };
         var originals = paths.Select(p => File.Exists(p) ? File.ReadAllBytes(p) : null).ToArray();
         SceneManager.LoadScene("LastExit"); yield return null; yield return null;
@@ -42,7 +44,15 @@ public sealed class ScreenTests
             Press(root, "Previous"); Press(root, "Next");
             Assert.That(root.Query(className: "founder-card").ToList().Select(c => c.Q<Label>(className: "card-title").text), Is.EqualTo(offered));
             PressNamed(root, "choose-bandmate-1"); yield return null; yield return null; Capture(target, "last-exit-bandmate-choice");
-            Press(root, "Next"); Press(root, "Next"); game.BeginTour(); yield return null; yield return null;
+            Press(root, "Next"); Press(root, "Next"); yield return null; yield return null;
+            Assert.That(root.Query(className: "route-choice").ToList().Count, Is.EqualTo(3));
+            Assert.That(root.Query<Button>().ToList().First(b => b.text == "Next").enabledInHierarchy, Is.False);
+            Assert.That(root.Query<PlacematFrame>().ToList().Single().IsUnrolling, Is.True);
+            yield return new WaitForSecondsRealtime(1.25f);
+            Assert.That(root.Query<PlacematFrame>().ToList().Single().IsUnrolling, Is.False);
+            Fits(root); Capture(target, "last-exit-route-picker");
+            PressNamed(root, "route-choice-1"); Press(root, "Next"); game.BeginTour(); yield return null; yield return null;
+            Assert.That(game.Run.nodes.Last().abbr, Is.EqualTo("NY")); Assert.That(game.Run.mapOpened, Is.True);
             var player = game.Run.crew[0];
             Assert.That(player.name, Is.EqualTo("Riley")); Assert.That(player.portrait, Is.EqualTo(5));
             Assert.That(player.genre, Is.EqualTo("folk")); Assert.That(player.role, Is.EqualTo("Bass"));
@@ -89,10 +99,27 @@ public sealed class ScreenTests
             Press(root, "Close"); Press(root, "Band & gear"); PressNamed(root, "band-member-2");
             Press(root, "Part ways"); Press(root, "Confirm parting"); yield return null; yield return null; Fits(root);
             Assert.That(game.Run.crew.Count, Is.EqualTo(5)); Assert.That(Checkpoint.Load(game.Data).crew.Count, Is.EqualTo(5));
+            game.Run.phase = "encore"; Assert.That(game.Rules.International(game.Run, "club"));
+            game.RenderTour(); yield return null; yield return null;
+            Assert.That(game.Run.country, Is.EqualTo("CA"));
+            Assert.That(root.Query(className: "paper-state").ToList().Count, Is.EqualTo(13));
+            yield return new WaitForSecondsRealtime(1.25f); Fits(root); Capture(target, "last-exit-canada-routes");
+            var internationalOffers = game.Run.routeOptions.Select(r => r.id).ToArray();
+            game.Menu(); game.RenderTour(); yield return null; yield return null;
+            Assert.That(root.Query<PlacematFrame>().ToList().Single().IsUnrolling, Is.False);
+            Assert.That(game.Run.routeOptions.Select(r => r.id), Is.EqualTo(internationalOffers));
+            Assert.That(Checkpoint.Load(game.Data).routeOptions.Select(r => r.id), Is.EqualTo(internationalOffers));
+            PressNamed(root, "route-choice-1"); yield return null; yield return null; Fits(root);
+            Assert.That(game.Run.nodes.Last().city, Is.EqualTo("Toronto"));
+            Assert.That(game.Run.nodes.Last().depth, Is.InRange(13, 15));
+            Assert.That(root.Query<PlacematFrame>().ToList().Single().IsUnrolling, Is.False);
+            Capture(target, "last-exit-canada-map");
         }
         finally
         {
             game.Menu(); document.panelSettings.targetTexture = null; target.Release(); Object.Destroy(target);
+            if (hadMotion) PlayerPrefs.SetInt("LastExit.Motion", originalMotion); else PlayerPrefs.DeleteKey("LastExit.Motion");
+            PlayerPrefs.Save();
             for (int i = 0; i < paths.Length; i++)
                 if (originals[i] == null) { if (File.Exists(paths[i])) File.Delete(paths[i]); }
                 else File.WriteAllBytes(paths[i], originals[i]);
@@ -194,6 +221,7 @@ public sealed class ScreenTests
             Press(root, "New tour"); yield return null; yield return null; Fits(root);
             Press(root, "Starter · shared trio"); Press(root, "Next"); yield return null; yield return null; Fits(root);
             Press(root, "Next"); yield return null; yield return null; Fits(root);
+            PressNamed(root, "route-choice-0"); Press(root, "Next"); yield return null; yield return null;
             // BeginTour uses the same command as the booking button, without replacing a user's existing checkpoint through a confirmation dialog.
             game.BeginTour(); yield return null; yield return null; Fits(root); Capture(target, "last-exit-map");
             Assert.That(game.Run.crew.Count, Is.EqualTo(3));

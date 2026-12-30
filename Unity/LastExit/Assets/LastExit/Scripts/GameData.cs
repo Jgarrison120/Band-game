@@ -51,6 +51,7 @@ namespace LastExit
     {
         public int id, depth, recruit, sale;
         public float x, y;
+        public float latitude, longitude;
         public string city, region, abbr, type, shop, encounter, effect, sceneGenre, recruitGenre, songReward;
         public List<int> links = new List<int>();
         public List<string> likes, dislikes, songStock;
@@ -60,6 +61,10 @@ namespace LastExit
     {
         public int version = 1, pos, cash = 350, capacity = 3, legNumber = 1, fans, fansAtEntry, miles, shows, earnings;
         public string name, country, vehicle, mode, contract, phase = "map", showTrack, resultTitle, resultBody;
+        public string routeName;
+        public int mapLayoutVersion;
+        public bool mapOpened;
+        public List<TourRoute> routeOptions;
         public List<Musician> crew = new List<Musician>();
         public List<Stop> nodes = new List<Stop>();
         public List<int> path = new List<int> { 0 };
@@ -115,6 +120,8 @@ namespace LastExit
         }
         public static void UpgradeMembers(Tour run)
         {
+            // Unity serializes null inline classes as empty objects; these are not recruitment offers.
+            foreach (var node in run.nodes) if (string.IsNullOrWhiteSpace(node.candidate?.name)) node.candidate = null;
             foreach (var m in run.crew.Concat(run.nodes.Where(n => n.candidate != null).Select(n => n.candidate)))
             {
                 if (m.items == null || m.items.Count == 0) m.items = new List<string> { Musician.Instrument(m.role) };

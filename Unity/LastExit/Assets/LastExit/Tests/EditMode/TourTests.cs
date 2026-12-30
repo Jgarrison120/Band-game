@@ -148,11 +148,68 @@ public sealed class TourTests
         tour.phase = "encore"; tour.fans = 100; tour.cash = 800;
         var songs = tour.tracks.ToArray();
         Assert.That(rules.International(tour, "club"));
+        Assert.That(tour.phase, Is.EqualTo("route")); Assert.That(tour.routeOptions.Count, Is.EqualTo(3));
+        Assert.That(rules.ChooseRoute(tour, tour.routeOptions[0].id));
         Assert.That(tour.country, Is.EqualTo("CA"));
         Assert.That(tour.nodes.Last().depth, Is.GreaterThan(count));
         Assert.That(tour.crew[0], Is.SameAs(band)); Assert.That(tour.tracks, Is.EquivalentTo(songs));
         Assert.That(tour.cash, Is.EqualTo(800)); Assert.That(tour.fansAtEntry, Is.EqualTo(100));
         Assert.That(rules.Goals(tour)[1].value, Is.Zero);
+    }
+    [Test] public void ThreeRoutesHaveRandomDeparturesAllowedFinalesAndTenToFifteenUnskippableStops()
+    {
+        var starts = new System.Collections.Generic.HashSet<string>();
+        foreach (string country in new[] { "US", "CA" })
+            for (int seed = 0; seed < 24; seed++)
+            {
+                var options = new TourRules(data, seed).RouteOptions(country, seed % 2 + 1);
+                Assert.That(options.Count, Is.EqualTo(3));
+                Assert.That(options.Select(p => p.nodes[0].city).Distinct().Count(), Is.EqualTo(3));
+                Assert.That(options.Select(p => p.nodes.Last().abbr), Is.EquivalentTo(country == "US" ? new[] { "CA", "NY", "FL" } : new[] { "BC", "ON", "QC" }));
+                foreach (var route in options)
+                {
+                    Vector2 origin = new Vector2(route.nodes[0].x, route.nodes[0].y);
+                    Vector2 direction = new Vector2(route.nodes.Last().x, route.nodes.Last().y) - origin;
+                    starts.Add(route.nodes[0].city);
+                    Assert.That(route.stops, Is.InRange(10, 15)); Assert.That(route.nodes.Last().depth, Is.EqualTo(route.stops));
+                    Assert.That(route.nodes.Count(n => n.type == "final"), Is.EqualTo(1));
+                    Assert.That(route.nodes[0].type, Is.EqualTo("start"));
+                    foreach (var node in route.nodes)
+                    {
+                        Assert.That(node.latitude, Is.Not.Zero); Assert.That(node.longitude, Is.Not.Zero);
+                        foreach (int id in node.links)
+                        {
+                            var next = route.nodes[id]; Assert.That(next.depth, Is.EqualTo(node.depth + 1));
+                            float advance = Vector2.Dot(new Vector2(next.x - node.x, next.y - node.y), direction);
+                            Assert.That(advance, Is.GreaterThanOrEqualTo(-.01f), "Every branch should advance toward the finale.");
+                        }
+                        if (node.type != "final") Assert.That(node.links.Count, Is.GreaterThan(0));
+                        if (node.type == "shop") Assert.That(data.shops.Any(s => s.id == node.shop));
+                    }
+                }
+            }
+        Assert.That(starts.Count, Is.GreaterThan(15));
+    }
+    [Test] public void RouteChoiceKeepsItsExactNodesAndPendingInternationalChoicesSurviveSerialization()
+    {
+        var player = rules.CreateMainCharacter("Riley", 2, "punk", "Bass"); var buddy = rules.StartingCandidates(player)[0];
+        var options = rules.RouteOptions("US"); var picked = options[2];
+        var tour = rules.NewTour("Test", "US", "van", "normal", "punk", "club", player, buddy, picked);
+        Assert.That(tour.nodes.Last().abbr, Is.EqualTo("FL"));
+        Assert.That(JsonUtility.ToJson(new TourRoute { nodes = tour.nodes }), Is.EqualTo(JsonUtility.ToJson(new TourRoute { nodes = picked.nodes })));
+        Assert.That(tour.mapLayoutVersion, Is.EqualTo(1));
+        tour.mapOpened = true; tour.phase = "encore"; Assert.That(rules.International(tour, "club"));
+        var pending = JsonUtility.FromJson<Tour>(JsonUtility.ToJson(tour));
+        string id = pending.routeOptions[1].id; string destination = pending.routeOptions[1].finish;
+        Assert.That(rules.ChooseRoute(pending, "unknown"), Is.False); Assert.That(rules.ChooseRoute(pending, id));
+        Assert.That(pending.nodes.Last().city, Is.EqualTo(destination)); Assert.That(pending.routeOptions, Is.Null);
+    }
+    [Test] public void AtlasContainsTheWholeCountriesIncludingAlaskaHawaiiAndTheCanadianTerritories()
+    {
+        var atlas = MapAtlas.Load(); Assert.That(atlas.Country("US").regions.Length, Is.EqualTo(51));
+        foreach (string id in new[] { "AK", "HI", "CA", "NY", "FL" }) Assert.That(atlas.Country("US").regions.Any(r => r.abbr == id && r.polygons.Length > 0));
+        Assert.That(atlas.Country("CA").regions.Length, Is.EqualTo(13));
+        foreach (string id in new[] { "YT", "NT", "NU" }) Assert.That(atlas.Country("CA").regions.Any(r => r.abbr == id));
     }
     [Test] public void SongUnlocksArePermanentAndShopCanOnlySellItsOwnStock()
     {

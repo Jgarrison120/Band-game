@@ -42,14 +42,16 @@ namespace LastExit
             return new LineupBonus { name = "No lineup bonus" };
         }
         public Tour NewTour(string name, string country, string vehicle, string mode, string genre, string contract,
-            Musician player = null, Musician bandmate = null)
+            Musician player = null, Musician bandmate = null, TourRoute route = null)
         {
             if (mode == "normal" && (player == null || !player.isPlayer || bandmate == null || bandmate.isPlayer ||
                 string.Equals(player.name, bandmate.name, StringComparison.OrdinalIgnoreCase)))
                 throw new ArgumentException("Normal mode needs your main character and a selected bandmate.");
             var run = new Tour { name = string.IsNullOrWhiteSpace(name) ? "Dead Air Club" : name.Trim().Substring(0, Math.Min(32, name.Trim().Length)),
                 country = country, vehicle = vehicle, mode = mode, contract = contract };
-            run.nodes = Route(country, 1);
+            var selected = route ?? RouteOptions(country, 1)[0];
+            if (selected.country != country) throw new ArgumentException("Choose a route in the selected country.");
+            AssignRoute(run, selected);
             if (mode == "normal")
                 run.crew.AddRange(new[] { Clone(player), Clone(bandmate) });
             else foreach (int id in Shuffle(Enumerable.Range(0, Data.members.Length)).Take(3))
@@ -62,40 +64,21 @@ namespace LastExit
             return run;
         }
         private static Musician Clone(Musician m) => JsonUtility.FromJson<Musician>(JsonUtility.ToJson(m));
-        public List<Stop> Route(string country, int leg)
+        public List<TourRoute> RouteOptions(string country, int leg = 1) => new TourPlanner(Data, random).Options(country, leg);
+        public List<Stop> Route(string country, int leg) => Pick(RouteOptions(country, leg)).nodes;
+        private static void AssignRoute(Tour r, TourRoute route)
         {
-            var nodes = new List<Stop>();
-            var layers = leg == 1 ? Data.Country(country).layers : Data.Country(country).extendedLayers;
-            var shops = Shuffle(Data.shops.Select(s => s.id));
-            var events = Shuffle(new[] { "flat", "hitch", "merch", "seat", "lost", "hitch", "session", "scene", "demo" });
-            events.Insert(random.Next(2), "scene");
-            int shopIndex = 0, eventIndex = 0;
-            for (int depth = 0; depth < layers.Length; depth++)
-            {
-                var places = Shuffle(layers[depth].places).Take(2).OrderBy(p => p.y).ToArray();
-                var types = Shuffle(depth % 3 == 0 ? new[] { "event", "shop" } : new[] { "show", Pick(new[] { "shop", "event" }) });
-                for (int i = 0; i < places.Length; i++)
-                {
-                    var p = places[i]; var tastes = Shuffle(Data.genres.Select(g => g.id));
-                    string type = depth == 0 ? "start" : depth == layers.Length - 1 ? "final" : types[i];
-                    nodes.Add(new Stop { id = nodes.Count, depth = depth, city = p.city, region = p.region, abbr = p.abbr,
-                        x = p.x, y = p.y, type = type, shop = type == "shop" ? shops[shopIndex++ % shops.Count] : "",
-                        encounter = type == "event" ? events[eventIndex++ % events.Count] : "",
-                        effect = Pick(new[] { "Heckler", "Sprained knee", "House crowd" }), sale = Pick(new[] { 46, 62, 78 }),
-                        recruit = random.Next(Data.members.Length), sceneGenre = Pick(Data.genres).id, recruitGenre = Pick(Data.genres).id,
-                        likes = tastes.Take(2).ToList(), dislikes = tastes.Skip(2).Take(1).ToList(),
-                        songStock = Shuffle(Data.tracks).Take(3).Select(t => t.id).ToList(), songReward = Pick(Data.tracks).id });
-                }
-            }
-            foreach (var n in nodes) n.links = nodes.Where(m => m.depth == n.depth + 1).Select(m => m.id).ToList();
-            for (int depth = 2; depth < layers.Length - 1; depth++)
-            {
-                var previous = nodes.Where(n => n.depth == depth - 1).ToArray();
-                var next = nodes.Where(n => n.depth == depth).ToArray();
-                if (previous.Length == 2 && next.Length == 2 && random.NextDouble() < .72)
-                { int side = random.Next(2); previous[side].links = new List<int> { next[side].id }; }
-            }
-            return nodes;
+            r.nodes = JsonUtility.FromJson<TourRoute>(JsonUtility.ToJson(route)).nodes;
+            foreach (var node in r.nodes) if (string.IsNullOrWhiteSpace(node.candidate?.name)) node.candidate = null;
+            r.routeName = route.name; r.mapLayoutVersion = 1; r.mapOpened = false;
+            r.pos = 0; r.path = new List<int> { 0 }; r.stockBought.Clear(); r.phase = "map";
+        }
+        public bool ChooseRoute(Tour r, string id)
+        {
+            if (r.phase != "route" || r.routeOptions == null) return false;
+            var route = r.routeOptions.FirstOrDefault(p => p.id == id && p.country == r.country);
+            if (route == null) return false;
+            bool opened = r.mapOpened; AssignRoute(r, route); r.mapOpened = opened; r.routeOptions = null; return true;
         }
         public Stop Current(Tour r) => r.nodes[r.pos];
         public TrackData Selected(Tour r) => Data.Track(r.tracks.Contains(r.showTrack) ? r.showTrack : r.tracks[0]);
@@ -121,6 +104,7 @@ namespace LastExit
             var v = Data.Vehicle(r.vehicle); var n = Current(r);
             int miles = Mathf.RoundToInt(Vector2.Distance(new Vector2(n.x, n.y), new Vector2(dest.x, dest.y)) *
                 (r.country == "CA" ? 3.45f : 3.05f) / 5) * 5;
+            if (n.latitude != 0 && dest.latitude != 0) miles = TourPlanner.Miles(n, dest);
             float hours = (float)miles / v.speed;
             return new Trip { miles = miles, hours = hours, fatigue = hours >= 7 ? 2 : 1,
                 cost = Math.Max(1, Mathf.CeilToInt((float)miles / v.mpg * 3.45f) - (r.cargo.Contains("fuel") ? 35 : 0)) };
@@ -183,7 +167,7 @@ namespace LastExit
         public Musician Candidate(Tour r)
         {
             var n = Current(r);
-            if (n.candidate != null) return r.crew.Any(m => string.Equals(m.name, n.candidate.name, StringComparison.OrdinalIgnoreCase)) ? null : n.candidate;
+            if (!string.IsNullOrWhiteSpace(n.candidate?.name)) return r.crew.Any(m => string.Equals(m.name, n.candidate.name, StringComparison.OrdinalIgnoreCase)) ? null : n.candidate;
             for (int i = 0; i < Data.members.Length; i++)
             {
                 var m = Member((n.recruit + i) % Data.members.Length, n.recruitGenre);
@@ -192,7 +176,7 @@ namespace LastExit
             return null;
         }
         public bool CanPartWays(Tour r, Musician m) => r.crew.Contains(m) && !m.isPlayer && r.crew.Count > 1 &&
-            (r.phase == "map" || r.phase == "stop" || r.phase == "result" || r.phase == "warmup" || r.phase == "homecoming");
+            (r.phase == "map" || r.phase == "route" || r.phase == "stop" || r.phase == "result" || r.phase == "warmup" || r.phase == "homecoming");
         public bool PartWays(Tour r, Musician m)
         {
             if (!CanPartWays(r, m)) return false;
@@ -350,8 +334,9 @@ namespace LastExit
         public bool International(Tour r, string contract)
         {
             if (r.phase != "encore" || !Data.contracts.Any(c => c.id == contract)) return false;
-            r.country = r.country == "US" ? "CA" : "US"; r.legNumber++; r.contract = contract; r.nodes = Route(r.country, r.legNumber);
-            r.pos = 0; r.path = new List<int> { 0 }; r.stockBought.Clear(); r.fansAtEntry = r.fans; r.phase = "map";
+            r.country = r.country == "US" ? "CA" : "US"; r.legNumber++; r.contract = contract;
+            r.routeOptions = RouteOptions(r.country, r.legNumber); r.mapOpened = false;
+            r.fansAtEntry = r.fans; r.phase = "route";
             foreach (var m in r.crew) m.home = -1;
             return true;
         }

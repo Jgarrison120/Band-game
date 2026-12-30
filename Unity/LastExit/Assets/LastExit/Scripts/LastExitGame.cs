@@ -147,7 +147,10 @@ namespace LastExit
             hero.Add(Art("wordmark", "hero-logo"));
             hero.Add(Text("One van. A country to cross. A headliner slot to earn.", "hero-copy"));
             var actions = Actions(hero); actions.Add(Button("New tour", () =>
-            { setupStep = 0; characterConfirmed = false; draftPartner = -1; draftCandidates = null; Setup(); }, true));
+            {
+                setupStep = 0; characterConfirmed = false; draftPartner = -1; draftCandidates = null;
+                countryConfirmed = false; draftRoutes = null; draftRoute = -1; draftMapOpened = false; Setup();
+            }, true));
             actions.Add(Button("Continue", RenderTour, false, Run != null && Run.phase != "won" && Run.phase != "lost"));
             actions.Add(Button("Practice", Practice));
             actions.Add(Button("Quit", Quit)); screen.Add(hero);
@@ -156,14 +159,17 @@ namespace LastExit
         }
         private void Setup()
         {
+            bool normal = draftMode == "normal";
+            if (setupStep == (normal ? 4 : 2)) { DraftRoutePicker(); return; }
             Display("setup", "Start a tour", "Booking sheet");
             var panel = Panel(); var tabs = Actions(panel);
-            bool normal = draftMode == "normal";
-            string[] steps = normal ? new[] { "Band", "Character", "Bandmate", "Route", "Booking" } : new[] { "Band", "Route", "Booking" };
+            string[] steps = normal ? new[] { "Band", "Character", "Bandmate", "Country", "Route", "Booking" } : new[] { "Band", "Country", "Route", "Booking" };
+            int countryStep = normal ? 3 : 1;
             for (int i = 0; i < steps.Length; i++)
             {
                 int index = i;
                 bool available = !normal || index <= 1 || (characterConfirmed && (index == 2 || ValidPartner()));
+                if (index > countryStep) available &= countryConfirmed && (index == countryStep + 1 || ValidRoute());
                 tabs.Add(Button(steps[i], () => { setupStep = index; Setup(); }, index == setupStep, available));
             }
             var body = Element("setup-body"); panel.Add(body);
@@ -183,13 +189,13 @@ namespace LastExit
             }
             if (normal && setupStep == 1) CharacterCreator(body);
             if (normal && setupStep == 2) StartingBandmate(body);
-            if (setupStep == (normal ? 3 : 1))
+            if (setupStep == countryStep)
             {
                 var countries = Actions(body);
-                foreach (var c in Data.countries) countries.Add(Button(c.name, () => { draftCountry = c.id; Setup(); }, draftCountry == c.id));
+                foreach (var c in Data.countries) countries.Add(Button(c.name, () => ChangeDraftCountry(c.id), draftCountry == c.id));
                 var vehicles = Actions(body);
                 foreach (var v in Data.vehicles) vehicles.Add(Button(v.name + " · " + v.mpg + " MPG", () => { draftVehicle = v.id; Setup(); }, draftVehicle == v.id));
-                body.Add(Text(Data.Country(draftCountry).ends));
+                body.Add(Text(draftCountry == "US" ? "Random departure · California, New York or Florida finale" : "Random departure · Vancouver, Toronto or Montreal finale"));
                 body.Add(Text(Data.Vehicle(draftVehicle).perk + " · " + Data.Vehicle(draftVehicle).trunk + " trunk slots."));
                 var van = Art("tour-vehicles", "vehicle"); int row = draftVehicle == "van" ? 2 : draftVehicle == "wagon" ? 1 : 0;
                 van.uv = new Rect(0, row / 3f, 1, 1f / 3); body.Add(van);
@@ -209,6 +215,8 @@ namespace LastExit
                     characterConfirmed = true;
                     if (draftCandidates == null) draftCandidates = Rules.StartingCandidates(DraftPlayer());
                 }
+                if (setupStep == countryStep)
+                { countryConfirmed = true; if (draftRoutes == null) draftRoutes = Rules.RouteOptions(draftCountry); }
                 if (setupStep < steps.Length - 1) { setupStep++; Setup(); return; }
                 if (Run != null && Run.phase != "won" && Run.phase != "lost")
                     ShowPopup("Replace checkpoint?", p => { p.Add(Text("This replaces the saved tour for " + Run.name + ".")); p.Add(Button("Replace and start", () => { ClosePopup(); BeginTour(); }, true)); });
@@ -270,13 +278,16 @@ namespace LastExit
         {
             if (draftMode == "normal" && (!characterConfirmed || !ValidPartner()))
             { setupStep = characterConfirmed ? 2 : 1; Setup(); return; }
+            if (!countryConfirmed || !ValidRoute()) { setupStep = countryConfirmed ? (draftMode == "normal" ? 4 : 2) : (draftMode == "normal" ? 3 : 1); Setup(); return; }
             Run = Rules.NewTour(draftName, draftCountry, draftVehicle, draftMode, draftGenre, draftContract,
-                draftMode == "normal" ? DraftPlayer() : null, draftMode == "normal" ? draftCandidates[draftPartner] : null);
+                draftMode == "normal" ? DraftPlayer() : null, draftMode == "normal" ? draftCandidates[draftPartner] : null, draftRoutes[draftRoute]);
+            Run.mapOpened = draftMapOpened;
             Save(); RenderTour();
         }
         public void RenderTour()
         {
             if (Run == null) { Menu(); return; }
+            if (Run.phase == "route") { InternationalRoutePicker(); return; }
             if (Run.phase == "map") { Map(); return; }
             if (Run.phase == "won" || Run.phase == "lost" || Run.phase == "encore") { Report(); return; }
             var n = Rules.Current(Run);
@@ -304,16 +315,17 @@ namespace LastExit
         private void Map()
         {
             var n = Rules.Current(Run);
-            Display("map", Data.Country(Run.country).name + " tour", $"Leg {Run.legNumber} · Stop {n.depth}/{Run.nodes.Last().depth} · {n.city}");
-            var board = new RouteMap(Run, Rules); board.AddToClassList("map"); screen.Add(board);
+            Display("map", Data.Country(Run.country).name + " tour", $"Leg {Run.legNumber} · Stop {n.depth}/{Run.nodes.Last().depth} · {n.city} · {Run.routeName}");
+            var board = new RouteMap(Run, Rules);
+            activeMap = new PlacematFrame(board, !Run.mapOpened && motion); screen.Add(activeMap);
+            if (!Run.mapOpened) { Run.mapOpened = true; Save(); }
             foreach (var stop in Run.nodes)
             {
-                string symbol = stop.type == "show" ? "♪" : stop.type == "shop" ? "$" : stop.type == "event" ? "?" : "★";
-                var button = Button(symbol + "\n" + stop.abbr, () => Travel(stop.id), false, Rules.CanTravel(Run, stop.id));
+                string symbol = stop.type == "show" ? "♪" : stop.type == "shop" ? "$" : stop.type == "event" ? "?" : stop.type == "start" ? "●" : "★";
+                var button = Button(symbol, () => Travel(stop.id), false, Rules.CanTravel(Run, stop.id));
                 button.tooltip = stop.city + " · " + stop.type;
                 button.AddToClassList("map-node"); if (Run.path.Contains(stop.id)) button.AddToClassList("visited");
-                button.style.left = Length.Percent(stop.x / 950 * 100); button.style.top = Length.Percent(stop.y / 395 * 100);
-                board.Add(button);
+                board.AddAnchor(button, MapAtlas.Position(stop, Run.country, Run.mapLayoutVersion));
             }
             var choices = Actions(screen);
             foreach (int id in n.links)
@@ -328,7 +340,7 @@ namespace LastExit
         }
         private void Travel(int id)
         {
-            if (transition || !Rules.CanTravel(Run, id)) return;
+            if (transition || (activeMap != null && activeMap.IsUnrolling) || !Rules.CanTravel(Run, id)) return;
             StartCoroutine(Drive(id));
         }
         private IEnumerator Drive(int id)
@@ -446,7 +458,7 @@ namespace LastExit
             {
                 panel.Add(Button("Go international · Forever mode", () => ShowPopup("Book the next country", p =>
                 {
-                    p.Add(Text("Take your band, vehicle, cash, gear and songs abroad. The next leg adds four regional dates."));
+                    p.Add(Text("Take your band, vehicle, cash, gear and songs abroad. Choose a longer itinerary of 13–15 stops."));
                     foreach (var contract in Data.contracts) p.Add(Button(contract.name, () => { ClosePopup(); Mutate(() => Rules.International(Run, contract.id)); }));
                 }), true));
                 panel.Add(Button("End tour", () => { Run.phase = "won"; Save(); Report(); }));
@@ -659,7 +671,7 @@ namespace LastExit
                 volume.RegisterValueChangedCallback(e => { audioSource.volume = e.newValue; PlayerPrefs.SetFloat("LastExit.Volume", e.newValue); }); p.Add(volume);
                 var mute = new Toggle("Mute") { value = audioSource.mute };
                 mute.RegisterValueChangedCallback(e => { audioSource.mute = e.newValue; PlayerPrefs.SetInt("LastExit.Mute", e.newValue ? 1 : 0); }); p.Add(mute);
-                var movement = new Toggle("Animate the crowd & travel") { value = motion };
+                var movement = new Toggle("Animate crowd, travel & map") { value = motion };
                 movement.RegisterValueChangedCallback(e => { motion = e.newValue; PlayerPrefs.SetInt("LastExit.Motion", motion ? 1 : 0); }); p.Add(movement);
                 p.Add(Text("A / S / D / F / G / H · Space for the last drummer. Cards: 1 / 2 / 3. Escape: pause."));
             });
@@ -668,7 +680,7 @@ namespace LastExit
         {
             ShowPopup("How to tour", p => Paged(p, new[]
             {
-                "Pick connected stops. Drives cost fuel money and stamina. Cash is your lifeline: hitting $0 ends the tour.",
+                "Choose a country, then one of three itineraries before your first stop. Follow connected dates across the placemat. Drives cost fuel and stamina; hitting $0 ends the tour.",
                 "Shows earn cash and fans. Every musician gets one lane. Space belongs to drums. Hit notes on the gold line; green also counts. Use cards once per set.",
                 "Members bring one song. Learn more from mystery stops and music stores. Match the venue’s preferred genres for better door pay and fans.",
                 "Styles stack their perks and drawbacks. A shared style gives In Sync. An equal split between two primary genres gives Genre Bender.",
