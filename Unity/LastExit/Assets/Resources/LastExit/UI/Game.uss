@@ -71,8 +71,24 @@ Button.roster-card { width: 31%; height: 105px; padding: 8px; margin: 5px; flex-
 .vehicle { height: 160px; max-width: 90%; margin: 6px 0; }
 .travel-vehicle { flex-grow: 1; }
 .map { flex-grow: 1; min-height: 70px; margin: 5px 24px 12px; }
-Button.map-node { position: absolute; width: 44px; height: 44px; min-width: 0; min-height: 0; margin: -22px 0 0 -22px; padding: 1px; font-size: 12px; border-radius: 22px; }
-Button.map-node.visited { background-color: rgb(124, 87, 33); border-color: rgb(233, 172, 72); opacity: 1; }
+.map-frame { flex-grow: 1; min-height: 130px; margin: 8px 0; background-color: rgb(42, 32, 26); overflow: hidden; }
+.paper-viewport { position: absolute; left: 0; top: 0; bottom: 0; overflow: hidden; }
+.placemat-board { position: absolute; left: 0; top: 0; -unity-background-scale-mode: stretch-to-fill; }
+.paper-roll { position: absolute; top: 7px; bottom: 7px; width: 26px; flex-direction: row; border-radius: 12px; }
+.paper-print { position: absolute; color: rgb(104, 51, 32); margin: 0; width: 220px; margin-left: -110px; -unity-text-align: middle-center; white-space: normal; }
+.paper-state { width: 32px; margin-left: -16px; font-size: 10px; color: rgba(103, 64, 42, .78); }
+.paper-brand { font-size: 26px; -unity-font-style: bold; letter-spacing: 2px; }
+.paper-subtitle { font-size: 10px; letter-spacing: 2px; }
+.paper-country { font-size: 15px; -unity-font-style: bold; }
+.paper-legend { font-size: 11px; }
+Button.map-node { position: absolute; width: 25px; height: 25px; min-width: 0; min-height: 0; margin: -12px 0 0 -12px; padding: 0; font-size: 12px; border-radius: 14px; background-color: rgb(246, 225, 181); border-color: rgb(101, 62, 40); color: rgb(76, 42, 30); }
+Button.map-node:disabled { opacity: .85; }
+Button.map-node.visited { background-color: rgb(126, 63, 35); color: rgb(255, 238, 191); opacity: 1; }
+Button.map-node:hover { background-color: rgb(242, 194, 118); border-color: rgb(109, 43, 23); }
+.route-choices { flex-direction: row; flex-shrink: 0; }
+Button.route-choice { flex-grow: 1; flex-basis: 0; flex-direction: column; align-items: flex-start; min-height: 83px; padding: 7px 12px; }
+.route-title { font-size: 16px; -unity-font-style: bold; }
+.route-copy { font-size: 12px; }
 .modal-shade { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-color: rgba(0, 0, 0, .82); align-items: center; justify-content: center; }
 .modal { width: 660px; max-width: 92%; min-height: 260px; max-height: 88%; background-color: rgb(31, 36, 36); border-width: 2px; border-color: rgb(206, 156, 82); padding: 18px; }
 .modal > Button { align-self: flex-start; }
