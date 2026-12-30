@@ -38,17 +38,29 @@ namespace LastExit
                 }
                 board.AddStop(pin, stop);
             }
-            var toolbar = Element("map-toolbar"); screen.Add(toolbar);
+            // Keep the printed header on the paper itself, including during the unroll.
+            var toolbar = Element("map-toolbar"); board.Add(toolbar);
             toolbar.Add(Art("dds-dinner-logo", "dinner-logo"));
             var location = Element("map-location"); toolbar.Add(location);
-            location.Add(Text(Data.Country(Run.country).name, "map-country-title"));
+            location.Add(Text("ROADSIDE TOURING GUIDE", "map-print-caption"));
+            location.Add(Text(Data.Country(Run.country).name.ToUpperInvariant(), "map-country-title"));
             location.Add(Text($"Stop {current.depth}/{Run.nodes.Last().depth} · {current.city} → {Run.nodes.Last().city}", "map-progress"));
-            toolbar.Add(Text("$" + Math.Max(0, Run.cash) + " · " + Run.fans + " fans · " + Run.crew.Count + "/" + Run.capacity, "map-funds"));
-            toolbar.Add(Button("Band & gear", () => Inventory("band")));
-            toolbar.Add(Button("Booking contract", ContractPopup));
-            if (Rules.AtDesk(Run)) toolbar.Add(Button("Final booking desk", BookingDesk, true));
-            toolbar.Add(Button("Settings", Settings)); toolbar.Add(Button("Main menu", Menu));
-            var hint = Text("Hover a highlighted stop for details. Click the stop to travel.", "map-instruction"); hint.pickingMode = PickingMode.Ignore; screen.Add(hint);
+            var funds = Element("map-funds"); toolbar.Add(funds);
+            void Tally(string caption, string value)
+            {
+                var cell = Element("map-tally"); funds.Add(cell);
+                cell.Add(Text(caption, "map-print-caption")); cell.Add(Text(value, "map-tally-value"));
+            }
+            Tally("CASH", "$" + Math.Max(0, Run.cash)); Tally("FANS", Run.fans.ToString()); Tally("BAND", Run.crew.Count + "/" + Run.capacity);
+            var menu = Element("map-print-menu"); toolbar.Add(menu);
+            menu.Add(Text("— THE TOUR DESK —", "map-print-caption"));
+            var links = Element("map-print-links"); menu.Add(links);
+            links.Add(Button("Band & gear", () => Inventory("band")));
+            links.Add(Button("Booking contract", ContractPopup));
+            if (Rules.AtDesk(Run)) links.Add(Button("Final booking desk", BookingDesk, true));
+            links.Add(Button("Settings", Settings)); links.Add(Button("Main menu", Menu));
+            var rule = Element("map-print-rule"); rule.pickingMode = PickingMode.Ignore; toolbar.Add(rule);
+            var hint = Text("★  Hover a highlighted stop for details. Click the stop to travel.  ★", "map-instruction"); hint.pickingMode = PickingMode.Ignore; board.Add(hint);
         }
         private void ShowStopCard(Stop stop, Button pin)
         {
