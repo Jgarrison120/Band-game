@@ -1,0 +1,6 @@
+{
+  "name": "LastExit.EditTests",
+  "references": ["LastExit.Runtime"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}

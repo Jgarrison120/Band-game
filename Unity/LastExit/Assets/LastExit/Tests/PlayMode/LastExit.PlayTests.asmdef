@@ -1,0 +1,5 @@
+{
+  "name": "LastExit.PlayTests",
+  "references": ["LastExit.Runtime"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}
