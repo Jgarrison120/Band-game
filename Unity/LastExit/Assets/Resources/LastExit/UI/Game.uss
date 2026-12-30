@@ -39,15 +39,6 @@ Button.primary:hover { background-color: rgb(211, 90, 45); }
 .item-card > Button { align-self: flex-start; }
 .member-card { flex-direction: row; align-items: center; }
 .member-details { flex-grow: 1; flex-shrink: 1; margin-left: 20px; }
-.character-editor { flex-direction: row; flex-grow: 1; min-height: 0; align-items: center; }
-.portrait-gallery { width: 46%; flex-direction: row; flex-wrap: wrap; justify-content: center; margin-right: 22px; }
-Button.portrait-choice { width: 22%; height: 115px; padding: 3px; margin: 4px; }
-.portrait-choice .portrait { width: 100%; height: 100%; border-width: 0; }
-.character-fields { flex-grow: 1; flex-shrink: 1; }
-.founder-choices { flex-direction: row; flex-grow: 1; min-height: 0; align-items: center; }
-.founder-card { width: 31%; flex-shrink: 1; align-items: center; background-color: rgb(35, 40, 40); border-width: 2px; border-color: rgb(81, 87, 78); padding: 10px; margin: 5px; }
-.founder-card .portrait { width: 90px; height: 110px; }
-.founder-card.selected, Button.portrait-choice.selected { border-color: rgb(240, 173, 78); }
 .roster-grid { flex-direction: row; flex-wrap: wrap; flex-grow: 1; min-height: 0; align-content: center; }
 Button.roster-card { width: 31%; height: 105px; padding: 8px; margin: 5px; flex-direction: row; align-items: center; justify-content: flex-start; flex-shrink: 0; }
 .roster-card.main-character { border-color: rgb(239, 179, 85); }
@@ -63,11 +54,27 @@ Button.roster-card { width: 31%; height: 105px; padding: 8px; margin: 5px; flex-
 .profile-identity { flex-shrink: 0; }
 .profile-content { flex-grow: 1; min-height: 0; }
 .portrait { width: 160px; height: 200px; border-width: 2px; border-color: rgb(191, 168, 121); flex-shrink: 0; }
-.hero { flex-grow: 1; min-height: 0; padding: 25px; justify-content: flex-end; background-color: rgb(37, 31, 27); -unity-background-scale-mode: scale-and-crop; }
-.hero-logo { width: 500px; max-width: 80%; height: 105px; }
-.hero-copy { font-size: 21px; -unity-font-style: bold; margin: 10px 0; text-shadow: 1px 2px 2px rgb(0, 0, 0); }
-.setup-body { flex-grow: 1; min-height: 0; justify-content: center; }
-.setup-body > Button { align-self: flex-start; }
+/* The opening poster and its sliding door share a single full-window stage. */
+.opening-mode .header, .opening-mode .footer { display: none; }
+.opening-mode .screen { padding: 0; }
+.hero { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; background-color: rgb(18, 14, 12); }
+.opening-title { position: absolute; left: 5%; top: 6%; width: 41%; height: 25%; align-items: center; }
+.opening-logo { width: 100%; height: 81%; }
+.opening-subtitle { padding: 0; margin: 5px 0 0; color: rgb(253, 122, 55); font-size: 14px; letter-spacing: 4px; -unity-font-style: bold; white-space: nowrap; }
+.van-shadow { position: absolute; left: 152px; right: 146px; bottom: -6px; height: 32px; border-radius: 16px; background-color: rgba(10, 7, 5, .82); }
+.van-interior { background-color: rgb(13, 10, 9); border-width: 8px; border-color: rgb(23, 17, 13); }
+.opening-actions { flex-grow: 1; padding: 8px 27px; border-width: 2px; border-color: rgba(191, 143, 92, .55); }
+.opening-actions > Button {
+    flex-grow: 1; flex-basis: 0; min-height: 0; margin: 2px 0; padding: 0;
+    border-radius: 0; border-width: 0; background-color: transparent;
+    color: rgb(250, 231, 193); font-size: 28px; letter-spacing: 2px; -unity-font-style: bold-and-italic; white-space: nowrap;
+}
+.opening-actions > Button.primary { background-color: rgb(242, 95, 34); color: rgb(24, 15, 11); rotate: -1deg; }
+.opening-actions > Button:disabled { opacity: 1; }
+.opening-actions:enabled > Button:disabled { color: rgb(148, 135, 113); }
+.opening-actions > Button:hover, .opening-actions > Button:focus { color: rgb(36, 20, 12); background-color: rgb(250, 231, 193); rotate: -1deg; }
+.opening-actions > Button:active { background-color: rgb(255, 155, 62); }
+.hero > Button.opening-skip { margin: 0; padding: 0 24px 12px 0; border-width: 0; background-color: transparent; color: rgb(250, 231, 193); font-size: 13px; -unity-text-align: lower-right; text-shadow: 1px 1px 2px rgb(0, 0, 0); }
 .vehicle { height: 160px; max-width: 90%; margin: 6px 0; }
 .travel-vehicle { flex-grow: 1; }
 .map { flex-grow: 1; min-height: 70px; margin: 5px 24px 12px; }
@@ -85,10 +92,6 @@ Button.map-node { position: absolute; width: 25px; height: 25px; min-width: 0; m
 Button.map-node:disabled { opacity: .85; }
 Button.map-node.visited { background-color: rgb(126, 63, 35); color: rgb(255, 238, 191); opacity: 1; }
 Button.map-node:hover { background-color: rgb(242, 194, 118); border-color: rgb(109, 43, 23); }
-.route-choices { flex-direction: row; flex-shrink: 0; }
-Button.route-choice { flex-grow: 1; flex-basis: 0; flex-direction: column; align-items: flex-start; min-height: 83px; padding: 7px 12px; }
-.route-title { font-size: 16px; -unity-font-style: bold; }
-.route-copy { font-size: 12px; }
 .modal-shade { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-color: rgba(0, 0, 0, .82); align-items: center; justify-content: center; }
 .modal { width: 660px; max-width: 92%; min-height: 260px; max-height: 88%; background-color: rgb(31, 36, 36); border-width: 2px; border-color: rgb(206, 156, 82); padding: 18px; }
 .modal > Button { align-self: flex-start; }
@@ -128,8 +131,7 @@ Button.lane-key { height: 33px; min-height: 28px; padding: 3px; margin: 0; borde
 .compact .heading { margin-bottom: 4px; }
 .compact .title { font-size: 23px; }
 .compact .panel { padding: 8px 14px; }
-.compact .hero { padding: 15px; }
-.compact .hero-logo { height: 75px; }
+.compact .opening-subtitle { font-size: 11px; letter-spacing: 2px; }
 .compact .portrait { width: 120px; height: 150px; }
 .compact .lane-identity { height: 76px; }
 .compact .lane-identity .portrait { width: 30px; height: 34px; }
@@ -137,10 +139,45 @@ Button.lane-key { height: 33px; min-height: 28px; padding: 3px; margin: 0; borde
 .compact .vehicle { height: 115px; }
 .compact Button { padding: 5px 9px; min-height: 30px; }
 .compact .footer { height: 21px; }
-.compact Button.portrait-choice { height: 88px; }
-.compact .portrait-choice .portrait { width: 100%; height: 100%; }
-.compact .founder-card .portrait { width: 65px; height: 80px; }
 .compact .roster-card { height: 90px; padding: 5px; }
 .compact .roster-card .portrait { width: 42px; height: 53px; }
 .compact .recruit-candidate .portrait { width: 64px; height: 80px; }
 .compact .profile-portrait { width: 85px; height: 106px; }
+
+/* The selected tour uses the entire window as its placemat. */
+.map-mode .header, .map-mode .footer { display: none; }
+.map-mode .screen { padding: 0; }
+.map-mode .map-frame { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: 0; min-height: 0; }
+.map-toolbar { position: absolute; left: 26px; right: 26px; top: 15px; height: 76px; padding: 3px 5px 10px; flex-direction: row; align-items: center; background-color: transparent; border-top-width: 2px; border-bottom-width: 2px; border-color: rgba(119, 52, 32, .75); border-radius: 0; }
+.map-toolbar Label { margin: 0; padding: 0; }
+.map-print-rule { position: absolute; left: 0; right: 0; bottom: 3px; height: 1px; background-color: rgba(119, 52, 32, .58); }
+.dinner-logo { width: 134px; height: 58px; margin-right: 18px; flex-shrink: 0; }
+.map-location { flex-grow: 1; flex-shrink: 1; min-width: 120px; }
+.map-print-caption { font-size: 9px; letter-spacing: 1.5px; -unity-font-style: bold; color: rgb(133, 64, 41); white-space: nowrap; }
+.map-country-title { font-size: 20px; letter-spacing: 1px; -unity-font-style: bold; color: rgb(105, 43, 29); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-progress { font-size: 11px; color: rgb(104, 67, 42); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.map-funds { flex-direction: row; margin: 0 14px; flex-shrink: 0; }
+.map-tally { min-width: 48px; padding: 0 8px; align-items: center; border-left-width: 1px; border-left-color: rgba(119, 52, 32, .42); }
+.map-tally-value { font-size: 17px; -unity-font-style: bold; color: rgb(91, 48, 31); }
+.map-print-menu { align-items: center; flex-shrink: 0; }
+.map-print-links { flex-direction: row; margin-top: 3px; }
+.map-print-links > Button { min-height: 30px; margin: 2px 3px; padding: 4px 7px; font-size: 11px; -unity-font-style: bold; flex-shrink: 0; background-color: transparent; color: rgb(113, 47, 30); border-width: 1px; border-bottom-width: 2px; border-color: rgba(119, 52, 32, .7); border-radius: 0; }
+.map-print-links > Button:hover, .map-print-links > Button:focus { background-color: rgba(140, 56, 31, .12); color: rgb(78, 30, 20); border-color: rgb(104, 39, 24); }
+.map-print-links > Button:active { background-color: rgba(140, 56, 31, .22); }
+.map-print-links > Button.primary { border-width: 2px; border-color: rgb(113, 47, 30); }
+.map-instruction { position: absolute; bottom: 14px; left: 50%; width: 530px; margin-left: -265px; padding: 5px 0; font-size: 12px; -unity-font-style: italic; -unity-text-align: middle-center; color: rgb(104, 60, 37); background-color: transparent; border-top-width: 1px; border-top-color: rgba(119, 52, 32, .45); }
+Button.map-stop { position: absolute; width: 36px; height: 36px; min-width: 0; min-height: 0; margin: -18px 0 0 -18px; padding: 0; border-width: 2px; border-radius: 22px; border-color: rgb(106, 77, 49); background-color: rgb(247, 229, 191); color: rgb(82, 51, 34); font-size: 21px; -unity-font-style: bold; }
+Button.map-stop:disabled { opacity: 1; }
+Button.map-stop.next-stop { width: 50px; height: 50px; margin: -25px 0 0 -25px; background-color: rgb(33, 86, 113); border-color: rgb(242, 235, 207); color: rgb(255, 245, 216); border-width: 3px; border-radius: 27px; font-size: 27px; }
+Button.map-stop.next-stop:hover, Button.map-stop.next-stop:focus { background-color: rgb(48, 118, 148); border-color: rgb(117, 52, 28); }
+Button.map-stop.visited-stop { background-color: rgb(123, 66, 39); color: rgb(254, 239, 205); }
+Button.map-stop.current-stop { width: 46px; height: 46px; margin: -23px 0 0 -23px; border-width: 3px; border-color: rgb(250, 237, 208); }
+Button.map-stop.locked-stop { background-color: rgb(135, 70, 44); }
+.stop-number { position: absolute; right: -8px; top: -10px; width: 23px; height: 20px; border-radius: 8px; border-width: 1px; border-color: rgb(114, 77, 46); background-color: rgb(252, 237, 205); color: rgb(86, 51, 31); font-size: 10px; -unity-font-style: bold; -unity-text-align: middle-center; }
+.map-stop-card { position: absolute; width: 310px; padding: 16px; border-width: 2px; border-color: rgb(122, 71, 42); border-radius: 5px; background-color: rgb(255, 244, 218); color: rgb(63, 40, 29); }
+.stop-card-title { font-size: 22px; -unity-font-style: bold; margin-bottom: 6px; }
+.stop-card-kind { font-size: 11px; letter-spacing: 1px; color: rgb(123, 73, 42); margin-bottom: 10px; }
+.stop-card-trip { font-size: 13px; -unity-font-style: bold; margin-bottom: 10px; }
+.stop-card-body { font-size: 13px; margin-bottom: 7px; }
+.stop-card-hint { font-size: 12px; -unity-font-style: bold; color: rgb(30, 92, 122); margin-top: 6px; }
+.paper-state { font-size: 12px; color: rgba(107, 77, 51, .68); }

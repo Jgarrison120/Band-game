@@ -11,9 +11,14 @@ powershell -ExecutionPolicy Bypass -File .\Unity\unity.ps1 Open
 ## What is playable
 
 - Native Unity UI Toolkit menu, tour setup, country route map, travel, stop screens, shops, band inventory and show selection.
+- The [opening poster](OPENING_ART.md) fills the window. The van drives in once at launch and its sliding door reveals the menu. Click anywhere or press Space to skip. Turning off animation in **Settings** skips the intro on future launches.
+- [Tour setup](SETUP_ART.md) uses a gig flyer that updates with the band name, an artist pass for your character, and illustrated choices for bandmates and vehicles. Route tickets match the colors on the map. Compare all three contracts before booking the tour.
 - After choosing the country and vehicle, select one of **three complete itineraries** before booking the tour or visiting the first stop. U.S. itineraries have randomized departures and finish in **California, New York or Florida**. Canadian itineraries finish in **Vancouver, Toronto or Montreal**. Each itinerary keeps local branches between shows, shops and mystery stops.
 - Routes contain **10–15 playable stops**, plus their departure town: new tours have 10–12 stops and international legs have 13–15. Route cards preview estimated mileage and fuel cost. Every local branch advances toward the finale. The chosen route and any pending international choices are saved; returning to a screen does not reroll them.
 - The full-country map is a distressed diner placemat with state/province boundaries, landmark pen doodles, a coffee ring, ketchup stains and crayon route marks. U.S. maps include Alaska and Hawaii insets. Paper unrolls on its first viewing for each leg; the saved reveal flag prevents repeated animation. The motion setting also controls this animation. Existing tours keep their current route and travel costs.
+- After route selection, the placemat fills the window with an enlarged country, numbered and separated stops, and a compact **DDs Dinner** toolbar. The old left-side text and destination buttons are removed. Hover or keyboard-focus a highlighted next stop to see its venue, preferences and estimated travel cost, then click it to travel. Locked finales open the booking requirements. New itineraries have at most three local forks; existing saved routes are preserved. Marker spacing is schematic and does not change saved locations or fuel costs.
+- The map header is printed directly on the paper: the DDs Dinner badge, touring-guide title, cash/fans/band tallies and Tour Desk links share transparent backgrounds and oxblood ink rules. Links retain hover/focus feedback and the whole design unrolls with the mat.
+- Mute and volume are available through **Settings** on every screen. The separate header Sound button has been removed.
 - Normal mode starts with character creation: choose a name, one of eight portraits, a genre and a band position, then select one of three offered bandmates. Starter mode starts with a shared-genre trio and extra show cards.
 - The Band tab shows every current member together. Click a member for talent, current/maximum stamina, charisma, genre, learned styles, perks/drawbacks, hometown and personal items. Members bring their role's instrument; shared vehicle supplies stay on the Gear tab. Other members can be dismissed, while your main character stays for the tour.
 - Full-band recruitment and the final booking desk use the same member cards to inspect and replace a musician. Recruiting an inspected replacement uses the existing seat; adding another seat still has its normal cost. Learned songs remain available after their musician leaves.
@@ -55,6 +60,8 @@ Results and logs are in `Unity/LastExit/Logs`. Checks cover the tour rules, chec
 | `Assets/LastExit/Scripts/TourRules.cs` | Tour rules, events, economy, recruitment, shops and finale progression |
 | `Assets/LastExit/Scripts/RhythmSession.cs` | Beat scheduling, lane assignment, timing judgments, crowd and cards |
 | `Assets/LastExit/Scripts/LastExitGame.cs` | Screen flow, runtime UI, audio and input |
+| `Assets/LastExit/Scripts/TourSetup.cs` | New tour navigation, lineup choices, vehicles and contracts |
+| `Assets/Resources/LastExit/UI/TourSetup.uss` | Tour selection screens and compact layouts |
 | `Assets/LastExit/Scripts/RouteMap.cs` | Native country and route drawing |
 | `Assets/LastExit/Scripts/MapScreens.cs` | Initial and international three-route selection |
 | `Assets/LastExit/Scripts/TourPlanner.cs` | Random departures, allowed finales, 10–15-stop routes and distance estimates |

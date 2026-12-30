@@ -31,7 +31,7 @@ namespace LastExit
         private List<Musician> draftCandidates;
         private Button setupNext;
         private int setupStep;
-        private bool paused, transition, motion;
+        private bool paused, transition, motion, openedMenu;
         private float startedAt;
         private AudioClip preview;
 
@@ -53,6 +53,7 @@ namespace LastExit
             root = document.rootVisualElement;
             root.AddToClassList("app");
             root.styleSheets.Add(Resources.Load<StyleSheet>("LastExit/UI/Game"));
+            root.styleSheets.Add(Resources.Load<StyleSheet>("LastExit/UI/TourSetup"));
             root.focusable = true;
             root.RegisterCallback<GeometryChangedEvent>(_ => root.EnableInClassList("compact", root.resolvedStyle.width < 1000 || root.resolvedStyle.height < 650));
             root.RegisterCallback<KeyDownEvent>(KeyDown, TrickleDown.TrickleDown);
@@ -60,7 +61,6 @@ namespace LastExit
             var header = Element("header");
             header.Add(Art("wordmark", "wordmark")); header.Add(Text("BAND TOUR ROGUELIKE", "eyebrow"));
             var utilities = Element("row utilities");
-            utilities.Add(Button("Sound", () => { audioSource.mute = !audioSource.mute; PlayerPrefs.SetInt("LastExit.Mute", audioSource.mute ? 1 : 0); }));
             utilities.Add(Button("Settings", Settings));
             header.Add(utilities); root.Add(header);
             screen = Element("screen"); root.Add(screen);
@@ -89,7 +89,11 @@ namespace LastExit
         }
         private void Display(string name, string title, string subtitle = "")
         {
-            StopPreview(); ScreenName = name; screen.Clear();
+            StopPreview(); HideStopCard(); ScreenName = name; root.EnableInClassList("map-mode", name == "map"); screen.Clear();
+            root.EnableInClassList("opening-mode", name == "menu");
+            bool booking = name == "setup" || name == "routes";
+            root.EnableInClassList("setup-mode", booking);
+            if (booking || name == "map" || name == "menu") return;
             var heading = Element("heading");
             var copy = Element("heading-copy"); copy.Add(Text(subtitle.ToUpperInvariant(), "eyebrow")); copy.Add(Text(title, "title")); heading.Add(copy);
             if (Run != null && name != "menu" && name != "setup")
@@ -142,137 +146,22 @@ namespace LastExit
         }
         public void Menu()
         {
-            EndAudio(); Display("menu", "LAST EXIT", "Tour HQ");
-            var hero = Element("hero"); hero.style.backgroundImage = new StyleBackground(Resources.Load<Texture2D>("LastExit/Art/tour-poster"));
-            hero.Add(Art("wordmark", "hero-logo"));
-            hero.Add(Text("One van. A country to cross. A headliner slot to earn.", "hero-copy"));
-            var actions = Actions(hero); actions.Add(Button("New tour", () =>
+            EndAudio(); Display("menu", "");
+            var opening = new OpeningMenu(motion && !openedMenu);
+            openedMenu = true;
+            var actions = opening.Actions;
+            actions.Add(Button("NEW TOUR", () =>
             {
                 setupStep = 0; characterConfirmed = false; draftPartner = -1; draftCandidates = null;
                 countryConfirmed = false; draftRoutes = null; draftRoute = -1; draftMapOpened = false; Setup();
             }, true));
-            actions.Add(Button("Continue", RenderTour, false, Run != null && Run.phase != "won" && Run.phase != "lost"));
-            actions.Add(Button("Practice", Practice));
-            actions.Add(Button("Quit", Quit)); screen.Add(hero);
-            var handbook = Actions(screen); handbook.Add(Button("How to play", Handbook));
-            handbook.Add(Text("2–3 founders  ·  $350 tour fund  ·  Randomized routes", "muted"));
-        }
-        private void Setup()
-        {
-            bool normal = draftMode == "normal";
-            if (setupStep == (normal ? 4 : 2)) { DraftRoutePicker(); return; }
-            Display("setup", "Start a tour", "Booking sheet");
-            var panel = Panel(); var tabs = Actions(panel);
-            string[] steps = normal ? new[] { "Band", "Character", "Bandmate", "Country", "Route", "Booking" } : new[] { "Band", "Country", "Route", "Booking" };
-            int countryStep = normal ? 3 : 1;
-            for (int i = 0; i < steps.Length; i++)
-            {
-                int index = i;
-                bool available = !normal || index <= 1 || (characterConfirmed && (index == 2 || ValidPartner()));
-                if (index > countryStep) available &= countryConfirmed && (index == countryStep + 1 || ValidRoute());
-                tabs.Add(Button(steps[i], () => { setupStep = index; Setup(); }, index == setupStep, available));
-            }
-            var body = Element("setup-body"); panel.Add(body);
-            if (setupStep == 0)
-            {
-                var name = new TextField("Band name") { value = draftName, maxLength = 32 }; name.RegisterValueChangedCallback(e => draftName = e.newValue); body.Add(name);
-                var modes = Actions(body);
-                modes.Add(Button("Normal · create your character", () => { draftMode = "normal"; Setup(); }, draftMode == "normal"));
-                modes.Add(Button("Starter · shared trio", () => { draftMode = "starter"; Setup(); }, draftMode == "starter"));
-                body.Add(Text(draftMode == "starter" ? "Three musicians, one shared genre, and three show cards." : "Create your main character, choose one of three bandmates, and hit the road with Power Ballad and an open seat."));
-                if (draftMode == "starter")
-                {
-                    var genres = Actions(body);
-                    foreach (var g in Data.genres) genres.Add(Button(g.name, () => { draftGenre = g.id; Setup(); }, draftGenre == g.id));
-                    body.Add(Text(Data.Genre(draftGenre).perk + " · " + Data.Genre(draftGenre).drawback));
-                }
-            }
-            if (normal && setupStep == 1) CharacterCreator(body);
-            if (normal && setupStep == 2) StartingBandmate(body);
-            if (setupStep == countryStep)
-            {
-                var countries = Actions(body);
-                foreach (var c in Data.countries) countries.Add(Button(c.name, () => ChangeDraftCountry(c.id), draftCountry == c.id));
-                var vehicles = Actions(body);
-                foreach (var v in Data.vehicles) vehicles.Add(Button(v.name + " · " + v.mpg + " MPG", () => { draftVehicle = v.id; Setup(); }, draftVehicle == v.id));
-                body.Add(Text(draftCountry == "US" ? "Random departure · California, New York or Florida finale" : "Random departure · Vancouver, Toronto or Montreal finale"));
-                body.Add(Text(Data.Vehicle(draftVehicle).perk + " · " + Data.Vehicle(draftVehicle).trunk + " trunk slots."));
-                var van = Art("tour-vehicles", "vehicle"); int row = draftVehicle == "van" ? 2 : draftVehicle == "wagon" ? 1 : 0;
-                van.uv = new Rect(0, row / 3f, 1, 1f / 3); body.Add(van);
-            }
-            if (setupStep == steps.Length - 1)
-            {
-                foreach (var c in Data.contracts) body.Add(Button(c.name + " · $" + c.reward + " bonus", () => { draftContract = c.id; Setup(); }, draftContract == c.id));
-                var t = Data.contracts.First(c => c.id == draftContract);
-                body.Add(Text($"Entry: $"+t.cash+" after fuel · "+t.fans+" local fans"+(t.drummer ? " · drummer" : "")+(t.strings ? " · fresh strings" : "")));
-                body.Add(Text($"Finale: {t.crowd}% crowd and {t.accuracy}% notes hit."));
-            }
-            var buttons = Actions(panel); buttons.Add(Button(setupStep == 0 ? "Main menu" : "Previous", () => { if (setupStep == 0) Menu(); else { setupStep--; Setup(); } }));
-            setupNext = Button(setupStep == steps.Length - 1 ? "Book the tour" : "Next", () =>
-            {
-                if (normal && setupStep == 1)
-                {
-                    characterConfirmed = true;
-                    if (draftCandidates == null) draftCandidates = Rules.StartingCandidates(DraftPlayer());
-                }
-                if (setupStep == countryStep)
-                { countryConfirmed = true; if (draftRoutes == null) draftRoutes = Rules.RouteOptions(draftCountry); }
-                if (setupStep < steps.Length - 1) { setupStep++; Setup(); return; }
-                if (Run != null && Run.phase != "won" && Run.phase != "lost")
-                    ShowPopup("Replace checkpoint?", p => { p.Add(Text("This replaces the saved tour for " + Run.name + ".")); p.Add(Button("Replace and start", () => { ClosePopup(); BeginTour(); }, true)); });
-                else BeginTour();
-            }, true);
-            buttons.Add(setupNext); UpdateSetupNext();
-        }
-        private Musician DraftPlayer() => Rules.CreateMainCharacter(draftPlayerName, draftPortrait, draftPlayerGenre, draftRole);
-        private bool ValidPartner() => !string.IsNullOrWhiteSpace(draftPlayerName) && draftCandidates != null && draftPartner >= 0 &&
-            draftPartner < draftCandidates.Count && !string.Equals(draftCandidates[draftPartner].name, draftPlayerName.Trim(), StringComparison.OrdinalIgnoreCase);
-        private void UpdateSetupNext()
-        {
-            if (setupNext == null) return;
-            setupNext.SetEnabled(draftMode != "normal" || (setupStep == 0 ||
-                (setupStep == 1 ? !string.IsNullOrWhiteSpace(draftPlayerName) : characterConfirmed && ValidPartner())));
-        }
-        private void CharacterCreator(VisualElement body)
-        {
-            body.Add(Text("Your main character", "section-title"));
-            var editor = Element("character-editor"); body.Add(editor);
-            var gallery = Element("portrait-gallery"); editor.Add(gallery);
-            for (int i = 0; i < Data.members.Length; i++)
-            {
-                int index = i; var tile = Button("", () => { draftPortrait = index; Setup(); });
-                tile.name = "portrait-" + index; tile.tooltip = "Choose portrait " + (i + 1); tile.AddToClassList("portrait-choice");
-                tile.EnableInClassList("selected", i == draftPortrait);
-                tile.Add(Portrait(new Musician { portrait = i, genre = draftPlayerGenre })); gallery.Add(tile);
-            }
-            var fields = Element("character-fields"); editor.Add(fields);
-            var name = new TextField("Name") { name = "player-name", value = draftPlayerName, maxLength = 24 };
-            name.RegisterValueChangedCallback(e => { draftPlayerName = e.newValue; UpdateSetupNext(); }); fields.Add(name);
-            var genres = Data.genres.ToList();
-            var genre = new DropdownField("Genre", genres.Select(g => g.name).ToList(), genres.FindIndex(g => g.id == draftPlayerGenre)) { name = "player-genre" };
-            genre.RegisterValueChangedCallback(e => { draftPlayerGenre = genres[genre.index].id; Setup(); }); fields.Add(genre);
-            var roles = Data.members.Select(m => m.role).Distinct().ToList();
-            var role = new DropdownField("Band position", roles, roles.IndexOf(draftRole)) { name = "player-role" };
-            role.RegisterValueChangedCallback(e => draftRole = e.newValue); fields.Add(role);
-            fields.Add(Text("Talent 4 · Stamina 5 · Charisma 3"));
-            fields.Add(Text("Your character stays with the band throughout the tour.", "muted"));
-        }
-        private void StartingBandmate(VisualElement body)
-        {
-            body.Add(Text("Choose your first bandmate", "section-title"));
-            body.Add(Text("Pick one of these three musicians. Each brings a song in their genre."));
-            var choices = Element("founder-choices"); body.Add(choices);
-            if (draftCandidates == null) return;
-            for (int i = 0; i < draftCandidates.Count; i++)
-            {
-                int index = i; var m = draftCandidates[i]; var card = Element("founder-card"); choices.Add(card);
-                card.EnableInClassList("selected", index == draftPartner); card.Add(Portrait(m));
-                card.Add(Text(m.name, "card-title")); card.Add(Text(m.role + " · " + Data.Genre(m.genre).name));
-                card.Add(Text($"Talent {m.talent} · Stamina {m.stamina} · Charisma {m.charisma}", "muted"));
-                var select = Button(index == draftPartner ? "Selected" : "Choose " + m.name, () => { draftPartner = index; Setup(); }, index == draftPartner,
-                    !string.Equals(m.name, draftPlayerName.Trim(), StringComparison.OrdinalIgnoreCase));
-                select.name = "choose-bandmate-" + index; card.Add(select);
-            }
+            actions.Add(Button("CONTINUE", RenderTour, false, Run != null && Run.phase != "won" && Run.phase != "lost"));
+            actions.Add(Button("PRACTICE", Practice));
+            actions.Add(Button("HOW TO PLAY", Handbook));
+            actions.Add(Button("SETTINGS", Settings));
+            actions.Add(Button("QUIT", Quit));
+            screen.Add(opening);
+            opening.Begin();
         }
         public void BeginTour()
         {
@@ -313,31 +202,7 @@ namespace LastExit
             Soundcheck(panel);
         }
         private void Map()
-        {
-            var n = Rules.Current(Run);
-            Display("map", Data.Country(Run.country).name + " tour", $"Leg {Run.legNumber} · Stop {n.depth}/{Run.nodes.Last().depth} · {n.city} · {Run.routeName}");
-            var board = new RouteMap(Run, Rules);
-            activeMap = new PlacematFrame(board, !Run.mapOpened && motion); screen.Add(activeMap);
-            if (!Run.mapOpened) { Run.mapOpened = true; Save(); }
-            foreach (var stop in Run.nodes)
-            {
-                string symbol = stop.type == "show" ? "♪" : stop.type == "shop" ? "$" : stop.type == "event" ? "?" : stop.type == "start" ? "●" : "★";
-                var button = Button(symbol, () => Travel(stop.id), false, Rules.CanTravel(Run, stop.id));
-                button.tooltip = stop.city + " · " + stop.type;
-                button.AddToClassList("map-node"); if (Run.path.Contains(stop.id)) button.AddToClassList("visited");
-                board.AddAnchor(button, MapAtlas.Position(stop, Run.country, Run.mapLayoutVersion));
-            }
-            var choices = Actions(screen);
-            foreach (int id in n.links)
-            {
-                var dest = Run.nodes[id]; var trip = Rules.TravelCost(Run, dest);
-                choices.Add(Button(dest.city + " · " + dest.type + "\n" + trip.miles + " mi · $" + trip.cost + " fuel",
-                    () => Travel(id), true, Rules.CanTravel(Run, id)));
-            }
-            var actions = Actions(screen); actions.Add(Button("Booking contract", ContractPopup));
-            if (Rules.AtDesk(Run)) actions.Add(Button("Final booking desk", BookingDesk, true));
-            actions.Add(Button("Main menu", Menu));
-        }
+        { TourMapScreen(); }
         private void Travel(int id)
         {
             if (transition || (activeMap != null && activeMap.IsUnrolling) || !Rules.CanTravel(Run, id)) return;
@@ -671,7 +536,7 @@ namespace LastExit
                 volume.RegisterValueChangedCallback(e => { audioSource.volume = e.newValue; PlayerPrefs.SetFloat("LastExit.Volume", e.newValue); }); p.Add(volume);
                 var mute = new Toggle("Mute") { value = audioSource.mute };
                 mute.RegisterValueChangedCallback(e => { audioSource.mute = e.newValue; PlayerPrefs.SetInt("LastExit.Mute", e.newValue ? 1 : 0); }); p.Add(mute);
-                var movement = new Toggle("Animate crowd, travel & map") { value = motion };
+                var movement = new Toggle("Animate intro, crowd, travel & map") { value = motion };
                 movement.RegisterValueChangedCallback(e => { motion = e.newValue; PlayerPrefs.SetInt("LastExit.Motion", motion ? 1 : 0); }); p.Add(movement);
                 p.Add(Text("A / S / D / F / G / H · Space for the last drummer. Cards: 1 / 2 / 3. Escape: pause."));
             });
