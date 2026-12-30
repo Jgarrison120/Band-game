@@ -16,6 +16,7 @@ powershell -ExecutionPolicy Bypass -File .\Unity\unity.ps1 Open
 - Portraits, multiple music styles per member, stacked perks/drawbacks, In Sync and Genre Bender bonuses, owned songs and venue preferences.
 - All 15 existing original test tracks and their beat maps. Shows use Unity audio playback with one lane per musician, **A / S / D / F / G / H**, **Space** reserved for drums, cards on **1–3**, and **Escape** to pause. Mouse/touch also works on lanes and cards.
 - Moving crowd foreground, visible green hit windows and gold perfect windows, mute/volume controls and reduced motion setting.
+- Settings include **Windowed**, **Borderless** and **Fullscreen** display modes. The selection is saved between launches; returning to Windowed restores the previous window size. Display changes apply in the standalone game; Editor Play mode stores the choice without changing the Game view.
 - Finale booking requirements, warm-up shows and missing-equipment help, contract rewards, retirement and longer international legs.
 - Separate native checkpoint saved before/after stop decisions. Shows and drives resume from the last stop rather than mid-song or mid-drive.
 

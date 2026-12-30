@@ -10,6 +10,42 @@ using UnityEngine.UIElements;
 
 public sealed class ScreenTests
 {
+    [UnityTest] public IEnumerator WindowModeChoicesPersistAcrossSceneReloadsAndSettingsStayWithinTheScreen()
+    {
+        const string key = "LastExit.WindowMode";
+        bool hadMode = PlayerPrefs.HasKey(key); int original = PlayerPrefs.GetInt(key);
+        var editorMode = Screen.fullScreenMode; int editorWidth = Screen.width, editorHeight = Screen.height;
+        try
+        {
+            PlayerPrefs.DeleteKey(key);
+            SceneManager.LoadScene("LastExit"); yield return null; yield return null;
+            var root = Object.FindAnyObjectByType<LastExitGame>().GetComponent<UIDocument>().rootVisualElement;
+            Press(root, "Settings"); yield return null; yield return null;
+            var choice = root.Q<DropdownField>("window-mode");
+            Assert.That(choice.choices, Is.EqualTo(new[] { "Windowed", "Borderless", "Fullscreen" }));
+            Assert.That(choice.value, Is.EqualTo("Windowed")); Fits(root);
+            choice.value = "Fullscreen";
+            Assert.That(DisplaySettings.SavedMode, Is.EqualTo(FullScreenMode.ExclusiveFullScreen));
+            choice.value = "Windowed";
+            Assert.That(DisplaySettings.SavedMode, Is.EqualTo(FullScreenMode.Windowed));
+            choice.value = "Borderless";
+            Press(root, "Close");
+            SceneManager.LoadScene("LastExit"); yield return null; yield return null;
+            root = Object.FindAnyObjectByType<LastExitGame>().GetComponent<UIDocument>().rootVisualElement;
+            Press(root, "Settings"); yield return null; yield return null;
+            Assert.That(root.Q<DropdownField>("window-mode").value, Is.EqualTo("Borderless")); Fits(root);
+#if UNITY_EDITOR
+            Assert.That(Screen.fullScreenMode, Is.EqualTo(editorMode));
+            Assert.That(Screen.width, Is.EqualTo(editorWidth)); Assert.That(Screen.height, Is.EqualTo(editorHeight));
+#endif
+        }
+        finally
+        {
+            if (hadMode) PlayerPrefs.SetInt(key, original); else PlayerPrefs.DeleteKey(key);
+            PlayerPrefs.Save();
+        }
+    }
+
     private static void Press(VisualElement root, string text)
     {
         var button = root.Query<Button>().ToList().First(b => b.text == text && b.enabledInHierarchy);

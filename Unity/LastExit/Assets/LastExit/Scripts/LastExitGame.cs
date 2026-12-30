@@ -32,6 +32,7 @@ namespace LastExit
 
         private void Awake()
         {
+            DisplaySettings.ApplySavedMode();
             Data = Catalog.Load(); Rules = new TourRules(Data); Run = Checkpoint.Load(Data);
             motion = PlayerPrefs.GetInt("LastExit.Motion", 1) == 1;
             audioSource = GetComponent<AudioSource>();
@@ -569,15 +570,22 @@ namespace LastExit
             ShowPopup("Set paused", p =>
             {
                 p.Add(Text("The song and timing clock are paused together. Checkpoints stay at the last tour stop."));
-                p.Add(Button("Resume set", ClosePopup, true)); p.Add(Button("Sound & motion", Settings));
+                p.Add(Button("Resume set", ClosePopup, true)); p.Add(Button("Settings", Settings));
                 p.Add(Button(Session.Practice ? "Leave rehearsal" : "Return to checkpoint", () =>
                 { EndAudio(); ClosePopup(); Run = Checkpoint.Load(Data); if (Run == null) Menu(); else RenderTour(); }));
             });
         }
         private void Settings()
         {
-            ShowPopup("Sound & motion", p =>
+            ShowPopup("Settings", p =>
             {
+                var modes = new[] { FullScreenMode.Windowed, FullScreenMode.FullScreenWindow, FullScreenMode.ExclusiveFullScreen };
+                var window = new DropdownField("Window mode", new List<string> { "Windowed", "Borderless", "Fullscreen" },
+                    Array.IndexOf(modes, DisplaySettings.SavedMode)) { name = "window-mode" };
+                window.RegisterValueChangedCallback(e => DisplaySettings.SetMode(modes[window.index])); p.Add(window);
+#if UNITY_EDITOR
+                p.Add(Text("Window modes take effect in the standalone game.", "muted"));
+#endif
                 var volume = new Slider("Volume", 0, 1) { value = audioSource.volume };
                 volume.RegisterValueChangedCallback(e => { audioSource.volume = e.newValue; PlayerPrefs.SetFloat("LastExit.Volume", e.newValue); }); p.Add(volume);
                 var mute = new Toggle("Mute") { value = audioSource.mute };
