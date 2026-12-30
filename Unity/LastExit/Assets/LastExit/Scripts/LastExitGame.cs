@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 namespace LastExit
 {
     [RequireComponent(typeof(AudioSource))]
-    public sealed class LastExitGame : MonoBehaviour
+    public sealed partial class LastExitGame : MonoBehaviour
     {
         public Tour Run { get; private set; }
         public Catalog Data { get; private set; }
@@ -25,6 +25,11 @@ namespace LastExit
         private readonly HashSet<KeyCode> held = new HashSet<KeyCode>();
         private readonly Dictionary<string, Button> cardButtons = new Dictionary<string, Button>();
         private string draftName = "Dead Air Club", draftCountry = "US", draftVehicle = "van", draftMode = "normal", draftGenre = "punk", draftContract = "club", inventoryTab = "band";
+        private string draftPlayerName = "Alex", draftPlayerGenre = "punk", draftRole = "Vocals";
+        private int draftPortrait, draftPartner = -1;
+        private bool characterConfirmed;
+        private List<Musician> draftCandidates;
+        private Button setupNext;
         private int setupStep;
         private bool paused, transition, motion;
         private float startedAt;
@@ -141,7 +146,8 @@ namespace LastExit
             var hero = Element("hero"); hero.style.backgroundImage = new StyleBackground(Resources.Load<Texture2D>("LastExit/Art/tour-poster"));
             hero.Add(Art("wordmark", "hero-logo"));
             hero.Add(Text("One van. A country to cross. A headliner slot to earn.", "hero-copy"));
-            var actions = Actions(hero); actions.Add(Button("New tour", () => { setupStep = 0; Setup(); }, true));
+            var actions = Actions(hero); actions.Add(Button("New tour", () =>
+            { setupStep = 0; characterConfirmed = false; draftPartner = -1; draftCandidates = null; Setup(); }, true));
             actions.Add(Button("Continue", RenderTour, false, Run != null && Run.phase != "won" && Run.phase != "lost"));
             actions.Add(Button("Practice", Practice));
             actions.Add(Button("Quit", Quit)); screen.Add(hero);
@@ -152,16 +158,22 @@ namespace LastExit
         {
             Display("setup", "Start a tour", "Booking sheet");
             var panel = Panel(); var tabs = Actions(panel);
-            string[] steps = { "Band", "Route", "Booking" };
-            for (int i = 0; i < steps.Length; i++) { int index = i; tabs.Add(Button(steps[i], () => { setupStep = index; Setup(); }, index == setupStep)); }
+            bool normal = draftMode == "normal";
+            string[] steps = normal ? new[] { "Band", "Character", "Bandmate", "Route", "Booking" } : new[] { "Band", "Route", "Booking" };
+            for (int i = 0; i < steps.Length; i++)
+            {
+                int index = i;
+                bool available = !normal || index <= 1 || (characterConfirmed && (index == 2 || ValidPartner()));
+                tabs.Add(Button(steps[i], () => { setupStep = index; Setup(); }, index == setupStep, available));
+            }
             var body = Element("setup-body"); panel.Add(body);
             if (setupStep == 0)
             {
                 var name = new TextField("Band name") { value = draftName, maxLength = 32 }; name.RegisterValueChangedCallback(e => draftName = e.newValue); body.Add(name);
                 var modes = Actions(body);
-                modes.Add(Button("Normal · random duo", () => { draftMode = "normal"; Setup(); }, draftMode == "normal"));
+                modes.Add(Button("Normal · create your character", () => { draftMode = "normal"; Setup(); }, draftMode == "normal"));
                 modes.Add(Button("Starter · shared trio", () => { draftMode = "starter"; Setup(); }, draftMode == "starter"));
-                body.Add(Text(draftMode == "starter" ? "Three musicians, one shared genre, and three show cards." : "Two random musicians, one open seat, and Power Ballad."));
+                body.Add(Text(draftMode == "starter" ? "Three musicians, one shared genre, and three show cards." : "Create your main character, choose one of three bandmates, and hit the road with Power Ballad and an open seat."));
                 if (draftMode == "starter")
                 {
                     var genres = Actions(body);
@@ -169,7 +181,9 @@ namespace LastExit
                     body.Add(Text(Data.Genre(draftGenre).perk + " · " + Data.Genre(draftGenre).drawback));
                 }
             }
-            if (setupStep == 1)
+            if (normal && setupStep == 1) CharacterCreator(body);
+            if (normal && setupStep == 2) StartingBandmate(body);
+            if (setupStep == (normal ? 3 : 1))
             {
                 var countries = Actions(body);
                 foreach (var c in Data.countries) countries.Add(Button(c.name, () => { draftCountry = c.id; Setup(); }, draftCountry == c.id));
@@ -180,7 +194,7 @@ namespace LastExit
                 var van = Art("tour-vehicles", "vehicle"); int row = draftVehicle == "van" ? 2 : draftVehicle == "wagon" ? 1 : 0;
                 van.uv = new Rect(0, row / 3f, 1, 1f / 3); body.Add(van);
             }
-            if (setupStep == 2)
+            if (setupStep == steps.Length - 1)
             {
                 foreach (var c in Data.contracts) body.Add(Button(c.name + " · $" + c.reward + " bonus", () => { draftContract = c.id; Setup(); }, draftContract == c.id));
                 var t = Data.contracts.First(c => c.id == draftContract);
@@ -188,16 +202,78 @@ namespace LastExit
                 body.Add(Text($"Finale: {t.crowd}% crowd and {t.accuracy}% notes hit."));
             }
             var buttons = Actions(panel); buttons.Add(Button(setupStep == 0 ? "Main menu" : "Previous", () => { if (setupStep == 0) Menu(); else { setupStep--; Setup(); } }));
-            buttons.Add(Button(setupStep == 2 ? "Book the tour" : "Next", () =>
+            setupNext = Button(setupStep == steps.Length - 1 ? "Book the tour" : "Next", () =>
             {
-                if (setupStep < 2) { setupStep++; Setup(); return; }
+                if (normal && setupStep == 1)
+                {
+                    characterConfirmed = true;
+                    if (draftCandidates == null) draftCandidates = Rules.StartingCandidates(DraftPlayer());
+                }
+                if (setupStep < steps.Length - 1) { setupStep++; Setup(); return; }
                 if (Run != null && Run.phase != "won" && Run.phase != "lost")
                     ShowPopup("Replace checkpoint?", p => { p.Add(Text("This replaces the saved tour for " + Run.name + ".")); p.Add(Button("Replace and start", () => { ClosePopup(); BeginTour(); }, true)); });
                 else BeginTour();
-            }, true));
+            }, true);
+            buttons.Add(setupNext); UpdateSetupNext();
+        }
+        private Musician DraftPlayer() => Rules.CreateMainCharacter(draftPlayerName, draftPortrait, draftPlayerGenre, draftRole);
+        private bool ValidPartner() => !string.IsNullOrWhiteSpace(draftPlayerName) && draftCandidates != null && draftPartner >= 0 &&
+            draftPartner < draftCandidates.Count && !string.Equals(draftCandidates[draftPartner].name, draftPlayerName.Trim(), StringComparison.OrdinalIgnoreCase);
+        private void UpdateSetupNext()
+        {
+            if (setupNext == null) return;
+            setupNext.SetEnabled(draftMode != "normal" || (setupStep == 0 ||
+                (setupStep == 1 ? !string.IsNullOrWhiteSpace(draftPlayerName) : characterConfirmed && ValidPartner())));
+        }
+        private void CharacterCreator(VisualElement body)
+        {
+            body.Add(Text("Your main character", "section-title"));
+            var editor = Element("character-editor"); body.Add(editor);
+            var gallery = Element("portrait-gallery"); editor.Add(gallery);
+            for (int i = 0; i < Data.members.Length; i++)
+            {
+                int index = i; var tile = Button("", () => { draftPortrait = index; Setup(); });
+                tile.name = "portrait-" + index; tile.tooltip = "Choose portrait " + (i + 1); tile.AddToClassList("portrait-choice");
+                tile.EnableInClassList("selected", i == draftPortrait);
+                tile.Add(Portrait(new Musician { portrait = i, genre = draftPlayerGenre })); gallery.Add(tile);
+            }
+            var fields = Element("character-fields"); editor.Add(fields);
+            var name = new TextField("Name") { name = "player-name", value = draftPlayerName, maxLength = 24 };
+            name.RegisterValueChangedCallback(e => { draftPlayerName = e.newValue; UpdateSetupNext(); }); fields.Add(name);
+            var genres = Data.genres.ToList();
+            var genre = new DropdownField("Genre", genres.Select(g => g.name).ToList(), genres.FindIndex(g => g.id == draftPlayerGenre)) { name = "player-genre" };
+            genre.RegisterValueChangedCallback(e => { draftPlayerGenre = genres[genre.index].id; Setup(); }); fields.Add(genre);
+            var roles = Data.members.Select(m => m.role).Distinct().ToList();
+            var role = new DropdownField("Band position", roles, roles.IndexOf(draftRole)) { name = "player-role" };
+            role.RegisterValueChangedCallback(e => draftRole = e.newValue); fields.Add(role);
+            fields.Add(Text("Talent 4 · Stamina 5 · Charisma 3"));
+            fields.Add(Text("Your character stays with the band throughout the tour.", "muted"));
+        }
+        private void StartingBandmate(VisualElement body)
+        {
+            body.Add(Text("Choose your first bandmate", "section-title"));
+            body.Add(Text("Pick one of these three musicians. Each brings a song in their genre."));
+            var choices = Element("founder-choices"); body.Add(choices);
+            if (draftCandidates == null) return;
+            for (int i = 0; i < draftCandidates.Count; i++)
+            {
+                int index = i; var m = draftCandidates[i]; var card = Element("founder-card"); choices.Add(card);
+                card.EnableInClassList("selected", index == draftPartner); card.Add(Portrait(m));
+                card.Add(Text(m.name, "card-title")); card.Add(Text(m.role + " · " + Data.Genre(m.genre).name));
+                card.Add(Text($"Talent {m.talent} · Stamina {m.stamina} · Charisma {m.charisma}", "muted"));
+                var select = Button(index == draftPartner ? "Selected" : "Choose " + m.name, () => { draftPartner = index; Setup(); }, index == draftPartner,
+                    !string.Equals(m.name, draftPlayerName.Trim(), StringComparison.OrdinalIgnoreCase));
+                select.name = "choose-bandmate-" + index; card.Add(select);
+            }
         }
         public void BeginTour()
-        { Run = Rules.NewTour(draftName, draftCountry, draftVehicle, draftMode, draftGenre, draftContract); Save(); RenderTour(); }
+        {
+            if (draftMode == "normal" && (!characterConfirmed || !ValidPartner()))
+            { setupStep = characterConfirmed ? 2 : 1; Setup(); return; }
+            Run = Rules.NewTour(draftName, draftCountry, draftVehicle, draftMode, draftGenre, draftContract,
+                draftMode == "normal" ? DraftPlayer() : null, draftMode == "normal" ? draftCandidates[draftPartner] : null);
+            Save(); RenderTour();
+        }
         public void RenderTour()
         {
             if (Run == null) { Menu(); return; }
@@ -219,6 +295,7 @@ namespace LastExit
             if (Run.phase == "stop" && n.type == "shop") { Shop(panel); return; }
             if (Run.phase == "stop" && n.type == "event")
             {
+                if (n.encounter == "hitch" || n.encounter == "session") { Recruitment(panel); return; }
                 var e = Rules.Event(Run); panel.Add(Text(e.title, "section-title")); panel.Add(Text(e.body));
                 Paged(panel, e.choices, 3, (p, option) => p.Add(Button(option.label, () => Mutate(() => Rules.Choose(Run, option.id)), false, option.enabled))); return;
             }
@@ -283,7 +360,7 @@ namespace LastExit
                 if (t.drummer && Run.crew.All(m => m.role != "Drums"))
                 {
                     if (Run.crew.Count < 6) choices.Add(new EventOption("hire--1", "Hire a drummer · $65", Run.cash > 65));
-                    else for (int i = 0; i < Run.crew.Count; i++) choices.Add(new EventOption("hire-" + i, "Replace " + Run.crew[i].name + " with a drummer · $65", Run.cash > 65));
+                    else p.Add(Button("Inspect band & choose drummer replacement", DrummerReplacement));
                 }
                 if (t.strings && !Run.cargo.Contains("strings"))
                 {
@@ -344,16 +421,8 @@ namespace LastExit
             if (tab == "band")
             {
                 panel.Add(Text(Run.crew.Count + "/" + Run.capacity + " seats · " + Rules.Chemistry(Run).name));
-                Paged(panel, Run.crew, 1, (p, m) =>
-                {
-                    var card = Element("member-card"); card.Add(Portrait(m)); var details = Element("member-details");
-                    details.Add(Text(m.name, "card-title")); details.Add(Text(m.role + " · " + Data.Genre(m.genre).name));
-                    details.Add(Text($"Talent {m.talent}/5 · Stamina {m.stamina}/{m.maxStamina} · Charisma {m.charisma}/5"));
-                    if (m.home >= 0) details.Add(Text("Home · " + Run.nodes[m.home].city));
-                    details.Add(Button(m.styles.Count + " learned styles", () => ShowPopup(m.name + " · styles", box =>
-                        Paged(box, m.styles, 1, (host, g) => { host.Add(Text(Data.Genre(g).name, "card-title")); host.Add(Text(Data.Genre(g).perk)); host.Add(Text(Data.Genre(g).drawback)); }))));
-                    card.Add(details); p.Add(card);
-                });
+                panel.Add(Text("Select a band member to see their stats, styles and personal gear.", "muted"));
+                Roster(panel, false);
             }
             if (tab == "gear")
             {

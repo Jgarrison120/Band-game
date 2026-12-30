@@ -39,6 +39,29 @@ Button.primary:hover { background-color: rgb(211, 90, 45); }
 .item-card > Button { align-self: flex-start; }
 .member-card { flex-direction: row; align-items: center; }
 .member-details { flex-grow: 1; flex-shrink: 1; margin-left: 20px; }
+.character-editor { flex-direction: row; flex-grow: 1; min-height: 0; align-items: center; }
+.portrait-gallery { width: 46%; flex-direction: row; flex-wrap: wrap; justify-content: center; margin-right: 22px; }
+Button.portrait-choice { width: 22%; height: 115px; padding: 3px; margin: 4px; }
+.portrait-choice .portrait { width: 100%; height: 100%; border-width: 0; }
+.character-fields { flex-grow: 1; flex-shrink: 1; }
+.founder-choices { flex-direction: row; flex-grow: 1; min-height: 0; align-items: center; }
+.founder-card { width: 31%; flex-shrink: 1; align-items: center; background-color: rgb(35, 40, 40); border-width: 2px; border-color: rgb(81, 87, 78); padding: 10px; margin: 5px; }
+.founder-card .portrait { width: 90px; height: 110px; }
+.founder-card.selected, Button.portrait-choice.selected { border-color: rgb(240, 173, 78); }
+.roster-grid { flex-direction: row; flex-wrap: wrap; flex-grow: 1; min-height: 0; align-content: center; }
+Button.roster-card { width: 31%; height: 105px; padding: 8px; margin: 5px; flex-direction: row; align-items: center; justify-content: flex-start; flex-shrink: 0; }
+.roster-card.main-character { border-color: rgb(239, 179, 85); }
+.roster-card .portrait { width: 52px; height: 65px; border-width: 1px; margin-right: 10px; }
+.roster-summary { flex-grow: 1; flex-shrink: 1; }
+.roster-name { font-size: 15px; -unity-font-style: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recruitment-layout { flex-direction: row; flex-grow: 1; min-height: 0; }
+.recruit-candidate { width: 26%; padding: 8px; margin-right: 12px; justify-content: center; align-items: center; background-color: rgb(35, 40, 40); }
+.recruit-candidate .portrait { width: 84px; height: 105px; }
+.recruit-lineup { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.member-profile { height: 510px; }
+.roster-modal { width: 850px; height: 430px; }
+.profile-identity { flex-shrink: 0; }
+.profile-content { flex-grow: 1; min-height: 0; }
 .portrait { width: 160px; height: 200px; border-width: 2px; border-color: rgb(191, 168, 121); flex-shrink: 0; }
 .hero { flex-grow: 1; min-height: 0; padding: 25px; justify-content: flex-end; background-color: rgb(37, 31, 27); -unity-background-scale-mode: scale-and-crop; }
 .hero-logo { width: 500px; max-width: 80%; height: 105px; }
@@ -56,7 +79,11 @@ Button.map-node.visited { background-color: rgb(124, 87, 33); border-color: rgb(
 .modal .page-content { min-height: 80px; }
 .unity-base-field { margin: 9px 0; min-height: 30px; }
 .unity-base-field__label { min-width: 110px; color: rgb(235, 217, 181); }
-.unity-base-field__input { min-height: 30px; }
+.unity-base-field__input { min-height: 30px; color: rgb(0, 0, 0); }
+.unity-base-field__input .unity-text-element,
+.unity-base-text-field__input,
+.unity-base-popup-field__text,
+.unity-base-dropdown__label { color: rgb(0, 0, 0); }
 .show-stats { margin-bottom: 6px; }
 .crowd-meter { flex-grow: 1; min-width: 100px; margin-right: 10px; height: 25px; }
 .crowd-meter .unity-progress-bar__background { background-color: rgb(45, 55, 48); border-color: rgb(139, 148, 113); }
@@ -94,3 +121,10 @@ Button.lane-key { height: 33px; min-height: 28px; padding: 3px; margin: 0; borde
 .compact .vehicle { height: 115px; }
 .compact Button { padding: 5px 9px; min-height: 30px; }
 .compact .footer { height: 21px; }
+.compact Button.portrait-choice { height: 88px; }
+.compact .portrait-choice .portrait { width: 100%; height: 100%; }
+.compact .founder-card .portrait { width: 65px; height: 80px; }
+.compact .roster-card { height: 90px; padding: 5px; }
+.compact .roster-card .portrait { width: 42px; height: 53px; }
+.compact .recruit-candidate .portrait { width: 64px; height: 80px; }
+.compact .profile-portrait { width: 85px; height: 106px; }

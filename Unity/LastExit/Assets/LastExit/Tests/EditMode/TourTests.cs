@@ -8,7 +8,11 @@ public sealed class TourTests
     private Catalog data;
     private TourRules rules;
     [SetUp] public void Setup() { data = Catalog.Load(); rules = new TourRules(data, 1234); }
-    private Tour Fresh(string mode = "normal") => rules.NewTour("Test band", "US", "van", mode, "punk", "club");
+    private Tour Fresh(string mode = "normal")
+    {
+        var player = rules.CreateMainCharacter("Alex", 0, "punk", "Bass");
+        return rules.NewTour("Test band", "US", "van", mode, "punk", "club", player, rules.StartingCandidates(player)[0]);
+    }
 
     [Test] public void NormalStartsWithTwoMembersAndOneSongPerMember()
     {
@@ -17,7 +21,83 @@ public sealed class TourTests
         Assert.That(tour.capacity, Is.EqualTo(3));
         Assert.That(tour.tracks.Count, Is.EqualTo(2));
         Assert.That(tour.cards, Is.EquivalentTo(new[] { "ballad" }));
+        Assert.That(tour.crew.Count(m => m.isPlayer), Is.EqualTo(1));
         foreach (var m in tour.crew) Assert.That(tour.tracks.Any(id => data.Track(id).genre == m.genre));
+    }
+    [Test] public void MainCharacterChoicesAndStartingCandidatesAreDistinctAndKeepTheirItems()
+    {
+        var player = rules.CreateMainCharacter("Riley", 6, "folk", "Drums");
+        Assert.That(player.name, Is.EqualTo("Riley")); Assert.That(player.portrait, Is.EqualTo(6));
+        Assert.That(player.genre, Is.EqualTo("folk")); Assert.That(player.role, Is.EqualTo("Drums"));
+        Assert.That(player.isPlayer); Assert.That(player.items, Does.Contain("Drum kit"));
+        var choices = rules.StartingCandidates(player);
+        Assert.That(choices.Count, Is.EqualTo(3)); Assert.That(choices.Select(m => m.name).Distinct().Count(), Is.EqualTo(3));
+        Assert.That(choices.All(m => !m.isPlayer && m.portrait != player.portrait && m.name != player.name));
+        var tour = rules.NewTour("Test", "US", "van", "normal", "punk", "club", player, choices[1]);
+        Assert.That(tour.crew[0].genre, Is.EqualTo("folk")); Assert.That(tour.crew[1].name, Is.EqualTo(choices[1].name));
+        Assert.That(tour.crew[0], Is.Not.SameAs(player));
+        Assert.That(JsonUtility.FromJson<Tour>(JsonUtility.ToJson(tour)).crew[0].items, Does.Contain("Drum kit"));
+    }
+    [Test] public void NormalModeRequiresTheMainCharacterAndChosenBandmate()
+    {
+        Assert.Throws<System.ArgumentException>(() => rules.NewTour("Test", "US", "van", "normal", "punk", "club"));
+    }
+    [Test] public void PartingKeepsTheMainCharacterAndAlreadyLearnedSongs()
+    {
+        var tour = Fresh(); var songs = tour.tracks.ToArray();
+        Assert.That(rules.PartWays(tour, tour.crew[0]), Is.False);
+        Assert.That(rules.PartWays(tour, tour.crew[1]), Is.True);
+        Assert.That(tour.crew.Count, Is.EqualTo(1)); Assert.That(tour.crew[0].isPlayer);
+        Assert.That(tour.tracks, Is.EquivalentTo(songs));
+        var starter = Fresh("starter"); starter.crew.RemoveRange(1, 2);
+        Assert.That(rules.PartWays(starter, starter.crew[0]), Is.False);
+    }
+    private void FillBand(Tour tour, int size)
+    {
+        foreach (var source in data.members)
+            if (tour.crew.Count < size && tour.crew.All(m => m.name != source.name)) tour.crew.Add(rules.Member(source.id, "rock"));
+        tour.capacity = size;
+    }
+    [TestCase(3)] [TestCase(6)] public void FullRecruitmentReplacesAnInspectedMemberWithoutRerollingOrChargingForASeat(int size)
+    {
+        var tour = Fresh(); FillBand(tour, size);
+        var stop = tour.nodes.First(n => n.type == "event" && n.links.Count > 0);
+        tour.pos = stop.id; tour.phase = "stop"; stop.encounter = "hitch";
+        var departing = tour.crew[1]; stop.recruit = data.members.First(m => m.name == departing.name).id;
+        var guest = rules.Candidate(tour); int cash = tour.cash;
+        Assert.That(rules.Event(tour).choices.First(c => c.id == "recruit").enabled, Is.EqualTo(size < 6));
+        Assert.That(rules.ReplaceWithCandidate(tour, departing));
+        Assert.That(tour.crew.Count, Is.EqualTo(size)); Assert.That(tour.capacity, Is.EqualTo(size));
+        Assert.That(tour.cash, Is.EqualTo(cash)); Assert.That(tour.crew, Does.Contain(guest));
+        Assert.That(tour.crew.Contains(departing), Is.False); Assert.That(guest.home, Is.GreaterThanOrEqualTo(0));
+        Assert.That(tour.tracks.Any(id => data.Track(id).genre == guest.genre));
+    }
+    [Test] public void DismissingDuringAnOfferKeepsTheSameCandidateAcrossSaveReload()
+    {
+        var tour = Fresh(); FillBand(tour, 6);
+        var stop = tour.nodes.First(n => n.type == "event" && n.links.Count > 0);
+        tour.pos = stop.id; tour.phase = "stop"; stop.encounter = "session";
+        stop.recruit = data.members.First(m => m.name == tour.crew[1].name).id;
+        var guest = rules.Candidate(tour);
+        Assert.That(rules.ReplaceWithCandidate(tour, tour.crew[0]), Is.False);
+        Assert.That(rules.PartWays(tour, tour.crew[1])); Assert.That(rules.Candidate(tour), Is.SameAs(guest));
+        var loaded = JsonUtility.FromJson<Tour>(JsonUtility.ToJson(tour)); Checkpoint.UpgradeMembers(loaded);
+        Assert.That(rules.Candidate(loaded).name, Is.EqualTo(guest.name));
+        Assert.That(rules.Choose(loaded, "recruit")); Assert.That(loaded.crew.Count, Is.EqualTo(6));
+    }
+    [Test] public void FailedShowsNeverRemoveTheMainCharacter()
+    {
+        var tour = Fresh(); tour.pos = tour.nodes.First(n => n.type == "show").id; tour.phase = "stop";
+        var player = tour.crew[0]; player.stamina = 0;
+        Assert.That(rules.Settle(tour, 0, 0, 40, tour.tracks[0]));
+        Assert.That(tour.crew.Count, Is.EqualTo(1)); Assert.That(tour.crew[0], Is.SameAs(player));
+    }
+    [Test] public void OlderCheckpointsGainPersonalInstrumentsAndAnExistingFounder()
+    {
+        var tour = Fresh(); tour.crew[0].isPlayer = false; tour.crew[0].items = null; tour.crew[0].home = 3;
+        Checkpoint.UpgradeMembers(tour);
+        Assert.That(tour.crew[0].isPlayer); Assert.That(tour.crew[0].home, Is.EqualTo(-1));
+        Assert.That(tour.crew[0].items, Does.Contain("Bass guitar"));
     }
     [Test] public void StarterHasSharedTrioThreeCardsAndChemistry()
     {

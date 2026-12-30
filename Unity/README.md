@@ -10,8 +10,10 @@ powershell -ExecutionPolicy Bypass -File .\Unity\unity.ps1 Open
 
 ## What is playable
 
-- Native Unity UI Toolkit menu, three-step tour setup, country route map, travel, stop screens, shops, band inventory and show selection.
-- Normal mode starts with two random musicians. Starter mode starts with a shared-genre trio and extra show cards.
+- Native Unity UI Toolkit menu, tour setup, country route map, travel, stop screens, shops, band inventory and show selection.
+- Normal mode starts with character creation: choose a name, one of eight portraits, a genre and a band position, then select one of three offered bandmates. Starter mode starts with a shared-genre trio and extra show cards.
+- The Band tab shows every current member together. Click a member for talent, current/maximum stamina, charisma, genre, learned styles, perks/drawbacks, hometown and personal items. Members bring their role's instrument; shared vehicle supplies stay on the Gear tab. Other members can be dismissed, while your main character stays for the tour.
+- Full-band recruitment and the final booking desk use the same member cards to inspect and replace a musician. Recruiting an inspected replacement uses the existing seat; adding another seat still has its normal cost. Learned songs remain available after their musician leaves.
 - US/Canada routes, vehicles, fuel costs, fatigue, cash loss condition, recruits, hometown departures, genre lessons, mystery events and music-store song purchases.
 - Portraits, multiple music styles per member, stacked perks/drawbacks, In Sync and Genre Bender bonuses, owned songs and venue preferences.
 - All 15 existing original test tracks and their beat maps. Shows use Unity audio playback with one lane per musician, **A / S / D / F / G / H**, **Space** reserved for drums, cards on **1–3**, and **Escape** to pause. Mouse/touch also works on lanes and cards.

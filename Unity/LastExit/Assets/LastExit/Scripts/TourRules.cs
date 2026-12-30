@@ -17,8 +17,20 @@ namespace LastExit
             var source = Data.members[index];
             return new Musician { name = source.name, role = source.role, portrait = index, genre = genre,
                 styles = new List<string> { genre }, talent = source.talent, stamina = source.stamina,
-                maxStamina = source.stamina, charisma = source.charisma };
+                maxStamina = source.stamina, charisma = source.charisma, items = new List<string> { Musician.Instrument(source.role) } };
         }
+        public Musician CreateMainCharacter(string name, int portrait, string genre, string role)
+        {
+            if (string.IsNullOrWhiteSpace(name) || portrait < 0 || portrait >= Data.members.Length ||
+                !Data.genres.Any(g => g.id == genre) || !Data.members.Any(m => m.role == role))
+                throw new ArgumentException("Choose a name, portrait, genre and band position for your main character.");
+            return new Musician { name = name.Trim().Substring(0, Math.Min(24, name.Trim().Length)), portrait = portrait,
+                genre = genre, role = role, isPlayer = true, talent = 4, stamina = 5, maxStamina = 5, charisma = 3,
+                styles = new List<string> { genre }, items = new List<string> { Musician.Instrument(role) } };
+        }
+        public List<Musician> StartingCandidates(Musician player) => Shuffle(Enumerable.Range(0, Data.members.Length))
+            .Where(i => i != player.portrait && !string.Equals(Data.members[i].name, player.name, StringComparison.OrdinalIgnoreCase))
+            .Take(3).Select(i => Member(i, Pick(Data.genres).id)).ToList();
         public float Trait(Musician m, Func<GenreData, float> value) => m.styles.Append(m.genre).Distinct().Sum(g => value(Data.Genre(g)));
         public LineupBonus Chemistry(Tour run)
         {
@@ -29,20 +41,27 @@ namespace LastExit
                 return new LineupBonus { name = "Genre Bender", hit = .6f };
             return new LineupBonus { name = "No lineup bonus" };
         }
-        public Tour NewTour(string name, string country, string vehicle, string mode, string genre, string contract)
+        public Tour NewTour(string name, string country, string vehicle, string mode, string genre, string contract,
+            Musician player = null, Musician bandmate = null)
         {
+            if (mode == "normal" && (player == null || !player.isPlayer || bandmate == null || bandmate.isPlayer ||
+                string.Equals(player.name, bandmate.name, StringComparison.OrdinalIgnoreCase)))
+                throw new ArgumentException("Normal mode needs your main character and a selected bandmate.");
             var run = new Tour { name = string.IsNullOrWhiteSpace(name) ? "Dead Air Club" : name.Trim().Substring(0, Math.Min(32, name.Trim().Length)),
                 country = country, vehicle = vehicle, mode = mode, contract = contract };
             run.nodes = Route(country, 1);
-            foreach (int id in Shuffle(Enumerable.Range(0, Data.members.Length)).Take(mode == "starter" ? 3 : 2))
+            if (mode == "normal")
+                run.crew.AddRange(new[] { Clone(player), Clone(bandmate) });
+            else foreach (int id in Shuffle(Enumerable.Range(0, Data.members.Length)).Take(3))
             {
-                var m = Member(id, mode == "starter" ? genre : Pick(Data.genres).id);
-                run.crew.Add(m); GrantSong(run, m);
+                run.crew.Add(Member(id, genre));
             }
+            foreach (var m in run.crew) GrantSong(run, m);
             run.cards.Add("ballad");
             if (mode == "starter") run.cards.AddRange(new[] { "shield", "chant" });
             return run;
         }
+        private static Musician Clone(Musician m) => JsonUtility.FromJson<Musician>(JsonUtility.ToJson(m));
         public List<Stop> Route(string country, int leg)
         {
             var nodes = new List<Stop>();
@@ -164,9 +183,32 @@ namespace LastExit
         public Musician Candidate(Tour r)
         {
             var n = Current(r);
+            if (n.candidate != null) return r.crew.Any(m => string.Equals(m.name, n.candidate.name, StringComparison.OrdinalIgnoreCase)) ? null : n.candidate;
             for (int i = 0; i < Data.members.Length; i++)
-            { var m = Member((n.recruit + i) % Data.members.Length, n.recruitGenre); if (r.crew.All(old => old.name != m.name)) return m; }
+            {
+                var m = Member((n.recruit + i) % Data.members.Length, n.recruitGenre);
+                if (r.crew.All(old => !string.Equals(old.name, m.name, StringComparison.OrdinalIgnoreCase))) { n.candidate = m; return m; }
+            }
             return null;
+        }
+        public bool CanPartWays(Tour r, Musician m) => r.crew.Contains(m) && !m.isPlayer && r.crew.Count > 1 &&
+            (r.phase == "map" || r.phase == "stop" || r.phase == "result" || r.phase == "warmup" || r.phase == "homecoming");
+        public bool PartWays(Tour r, Musician m)
+        {
+            if (!CanPartWays(r, m)) return false;
+            r.crew.Remove(m);
+            if (r.phase == "homecoming" && !r.crew.Any(v => v.home == r.pos)) r.phase = "stop";
+            return true;
+        }
+        public bool CanRecruit(Tour r) => r.phase == "stop" && Current(r).type == "event" &&
+            (Current(r).encounter == "hitch" || Current(r).encounter == "session") && HomeNode(r) >= 0 && Candidate(r) != null;
+        public bool ReplaceWithCandidate(Tour r, Musician departing)
+        {
+            if (!CanRecruit(r) || !CanPartWays(r, departing)) return false;
+            int index = r.crew.IndexOf(departing);
+            r.crew.RemoveAt(index);
+            if (Choose(r, "recruit")) { r.resultBody = departing.name + " left with their personal gear. " + r.resultBody; return true; }
+            r.crew.Insert(index, departing); return false;
         }
         public TrackData Demo(Tour r)
         {
@@ -256,7 +298,7 @@ namespace LastExit
         public bool Homecoming(Tour r, bool keep)
         {
             if (r.phase != "homecoming" || (keep && r.cash < 40)) return false;
-            var m = r.crew.FirstOrDefault(v => v.home == r.pos); if (m == null) return false;
+            var m = r.crew.FirstOrDefault(v => v.home == r.pos && !v.isPlayer); if (m == null) return false;
             if (keep) { r.cash -= 40; m.home = -1; } else r.crew.Remove(m);
             r.phase = r.crew.Any(v => v.home == r.pos) ? "homecoming" : "stop";
             if (r.cash <= 0 || r.crew.Count == 0) { r.phase = "lost"; r.resultTitle = "End of the road"; r.resultBody = "The band cannot continue this tour."; }
@@ -267,7 +309,7 @@ namespace LastExit
         {
             if (!AtDesk(r) || r.cash <= 65 || r.crew.Any(m => m.role == "Drums")) return false;
             var source = Data.members.FirstOrDefault(m => m.role == "Drums" && r.crew.All(old => old.name != m.name));
-            if (source == null || (r.crew.Count == 6 && (replace < 0 || replace >= 6))) return false;
+            if (source == null || (r.crew.Count == 6 && (replace < 0 || replace >= 6 || r.crew[replace].isPlayer))) return false;
             var guest = Member(source.id, Current(r).recruitGenre);
             if (r.crew.Count == 6) r.crew[replace] = guest; else r.crew.Add(guest);
             r.capacity = Math.Max(r.capacity, r.crew.Count); r.cash -= 65; GrantSong(r, guest); return true;
@@ -291,7 +333,11 @@ namespace LastExit
             int fans = good ? Mathf.RoundToInt((8 + 16f * hits / notes + crowd * .1f) * taste.fans) : 0;
             r.cash += pay; r.earnings += Math.Max(0, pay); r.fans += fans; r.shows++;
             string body = $"Door pay $"+pay+" · "+fans+" new fans. "+hits+"/"+notes+" notes. "+taste.name+".";
-            if (!good && r.crew.Count > 1) { var m = r.crew.OrderBy(v => v.stamina).First(); r.crew.Remove(m); body += " " + m.name + " left the band."; }
+            if (!good && r.crew.Count > 1)
+            {
+                var m = r.crew.Where(v => !v.isPlayer).OrderBy(v => v.stamina).FirstOrDefault();
+                if (m != null) { r.crew.Remove(m); body += " " + m.name + " left the band."; }
+            }
             foreach (var m in r.crew) m.stamina = Math.Min(m.maxStamina, m.stamina + (good ? 2 : 1) + (int)Trait(m, g => g.recovery));
             Result(r, good ? "That was a show." : "Rough set", body);
             if (final)
