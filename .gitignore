@@ -2,3 +2,13 @@
 /assets/tracks/*.dat
 /desktop/packages/
 /dist/
+/Unity/LastExit/[Ll]ibrary/
+/Unity/LastExit/[Tt]emp/
+/Unity/LastExit/[Oo]bj/
+/Unity/LastExit/[Bb]uild*/
+/Unity/LastExit/[Ll]ogs/
+/Unity/LastExit/[Uu]ser[Ss]ettings/
+/Unity/LastExit/.vs/
+/Unity/LastExit/*.csproj
+/Unity/LastExit/*.sln*
+/Unity/LastExit/*.user
