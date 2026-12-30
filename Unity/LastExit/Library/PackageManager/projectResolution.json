@@ -1,0 +1,579 @@
+{
+  "context": {
+    "projectPath": "C:/Users/jgarr/Dev/Band-game/Unity/LastExit/Packages",
+    "unityVersion": "6000.7.1f1"
+  },
+  "inputs": [
+    "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Packages\\manifest.json",
+    "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Packages\\packages-lock.json",
+    "C:\\Program Files\\Unity\\Hub\\Editor\\6000.7.1f1\\Editor\\Data\\Resources\\PackageManager\\BuiltInPackages\\BuiltInPackagesCombined.sha1"
+  ],
+  "outputs": {
+    "com.unity.collab-proxy@2.15.0": {
+      "name": "com.unity.collab-proxy",
+      "displayName": "Unity Version Control",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.collab-proxy@a8ed216c148f",
+      "fingerprint": "a8ed216c148f5d50f1d44d3fa71768b2fba64c23",
+      "editorCompatibility": "6000.0.0a1",
+      "version": "2.15.0",
+      "source": "registry",
+      "testable": false
+    },
+    "com.unity.feature.2d@2.0.2": {
+      "name": "com.unity.feature.2d",
+      "displayName": "2D",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.feature.2d@11724ae7e5b5",
+      "fingerprint": "11724ae7e5b5e94c46d262628a511d368b4c2106",
+      "version": "2.0.2",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.ide.rider@3.1.2": {
+      "name": "com.unity.ide.rider",
+      "displayName": "JetBrains Rider Editor",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.ide.rider@d0848de07c73",
+      "fingerprint": "d0848de07c735ccde4059855145d4f9d09f0163b",
+      "editorCompatibility": "6000.0.0a1",
+      "version": "3.1.2",
+      "source": "registry",
+      "testable": false
+    },
+    "com.unity.ide.visualstudio@2.0.29": {
+      "name": "com.unity.ide.visualstudio",
+      "displayName": "Visual Studio Editor",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.ide.visualstudio@42af3a235209",
+      "fingerprint": "42af3a235209974579e5d38b6839611458b5a0dd",
+      "editorCompatibility": "2021.3.0a1",
+      "version": "2.0.29",
+      "source": "registry",
+      "testable": false
+    },
+    "com.unity.inputsystem@6.7.0": {
+      "name": "com.unity.inputsystem",
+      "displayName": "Input System",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.inputsystem@4c49d908688c",
+      "fingerprint": "4c49d908688cba743b8bd2c43bece28e1eac8903",
+      "version": "6.7.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.test-framework@1.9.0": {
+      "name": "com.unity.test-framework",
+      "displayName": "Test Framework",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.test-framework@952f6b43970a",
+      "fingerprint": "952f6b43970a157f33d81fa479a4e0bb6e514fd8",
+      "version": "1.9.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.timeline@6.7.0": {
+      "name": "com.unity.timeline",
+      "displayName": "Timeline",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.timeline@535494c73ba3",
+      "fingerprint": "535494c73ba34a3aa15d3d46bee05b2258e045a6",
+      "version": "6.7.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.ugui@2.7.0": {
+      "name": "com.unity.ugui",
+      "displayName": "uGUI",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.ugui@9bb0eab91bef",
+      "fingerprint": "9bb0eab91bef9d4ad25c881c061c4b996464a346",
+      "version": "2.7.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.visualscripting@1.9.13": {
+      "name": "com.unity.visualscripting",
+      "displayName": "Visual Scripting",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.visualscripting@f7fc8a0b602c",
+      "fingerprint": "f7fc8a0b602c998ea6404d87f349b57562b248a2",
+      "editorCompatibility": "6000.0.0a1",
+      "version": "1.9.13",
+      "source": "registry",
+      "testable": false
+    },
+    "com.unity.modules.accessibility@1.0.0": {
+      "name": "com.unity.modules.accessibility",
+      "displayName": "Accessibility",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.accessibility",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.adaptiveperformance@1.0.0": {
+      "name": "com.unity.modules.adaptiveperformance",
+      "displayName": "Adaptive Performance",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.adaptiveperformance",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.ai@1.0.0": {
+      "name": "com.unity.modules.ai",
+      "displayName": "AI",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.ai",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.androidjni@1.0.0": {
+      "name": "com.unity.modules.androidjni",
+      "displayName": "Android JNI",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.androidjni",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.animation@1.0.0": {
+      "name": "com.unity.modules.animation",
+      "displayName": "Animation",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.animation",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.assetbundle@1.0.0": {
+      "name": "com.unity.modules.assetbundle",
+      "displayName": "Asset Bundle",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.assetbundle",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.audio@1.0.0": {
+      "name": "com.unity.modules.audio",
+      "displayName": "Audio",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.audio",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.cloth@1.0.0": {
+      "name": "com.unity.modules.cloth",
+      "displayName": "Cloth",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.cloth",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.director@1.0.0": {
+      "name": "com.unity.modules.director",
+      "displayName": "Director",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.director",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.imageconversion@1.0.0": {
+      "name": "com.unity.modules.imageconversion",
+      "displayName": "Image Conversion",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.imageconversion",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.imgui@1.0.0": {
+      "name": "com.unity.modules.imgui",
+      "displayName": "IMGUI",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.imgui",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.jsonserialize@1.0.0": {
+      "name": "com.unity.modules.jsonserialize",
+      "displayName": "JSONSerialize",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.jsonserialize",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.localizationruntime@1.0.0": {
+      "name": "com.unity.modules.localizationruntime",
+      "displayName": "Localization Runtime",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.localizationruntime",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.particlesystem@1.0.0": {
+      "name": "com.unity.modules.particlesystem",
+      "displayName": "Particle System",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.particlesystem",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.physics@1.0.0": {
+      "name": "com.unity.modules.physics",
+      "displayName": "Physics",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.physics",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.physics2d@1.0.0": {
+      "name": "com.unity.modules.physics2d",
+      "displayName": "Physics 2D",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.physics2d",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.physicscore2d@1.0.0": {
+      "name": "com.unity.modules.physicscore2d",
+      "displayName": "Physics Core 2D",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.physicscore2d",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.screencapture@1.0.0": {
+      "name": "com.unity.modules.screencapture",
+      "displayName": "Screen Capture",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.screencapture",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.smartstrings@1.0.0": {
+      "name": "com.unity.modules.smartstrings",
+      "displayName": "Smart Strings",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.smartstrings",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.spritemask@1.0.0": {
+      "name": "com.unity.modules.spritemask",
+      "displayName": "Sprite Mask",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.spritemask",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.terrain@1.0.0": {
+      "name": "com.unity.modules.terrain",
+      "displayName": "Terrain",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.terrain",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.terrainphysics@1.0.0": {
+      "name": "com.unity.modules.terrainphysics",
+      "displayName": "Terrain Physics",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.terrainphysics",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.tetgen@1.0.0": {
+      "name": "com.unity.modules.tetgen",
+      "displayName": "Tetgen",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.tetgen",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.tilemap@1.0.0": {
+      "name": "com.unity.modules.tilemap",
+      "displayName": "Tilemap",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.tilemap",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.timelinefoundation@1.0.0": {
+      "name": "com.unity.modules.timelinefoundation",
+      "displayName": "Timeline Foundation",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.timelinefoundation",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.ui@1.0.0": {
+      "name": "com.unity.modules.ui",
+      "displayName": "UI",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.ui",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.uielements@1.0.0": {
+      "name": "com.unity.modules.uielements",
+      "displayName": "UIElements",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.uielements",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.umbra@1.0.0": {
+      "name": "com.unity.modules.umbra",
+      "displayName": "Umbra",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.umbra",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.unityanalytics@1.0.0": {
+      "name": "com.unity.modules.unityanalytics",
+      "displayName": "Unity Analytics",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.unityanalytics",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.unitywebrequest@1.0.0": {
+      "name": "com.unity.modules.unitywebrequest",
+      "displayName": "Unity Web Request",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.unitywebrequest",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.unitywebrequestassetbundle@1.0.0": {
+      "name": "com.unity.modules.unitywebrequestassetbundle",
+      "displayName": "Unity Web Request Asset Bundle",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.unitywebrequestassetbundle",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.unitywebrequestaudio@1.0.0": {
+      "name": "com.unity.modules.unitywebrequestaudio",
+      "displayName": "Unity Web Request Audio",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.unitywebrequestaudio",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.unitywebrequesttexture@1.0.0": {
+      "name": "com.unity.modules.unitywebrequesttexture",
+      "displayName": "Unity Web Request Texture",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.unitywebrequesttexture",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.unitywebrequestwww@1.0.0": {
+      "name": "com.unity.modules.unitywebrequestwww",
+      "displayName": "Unity Web Request WWW",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.unitywebrequestwww",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.vectorgraphics@1.0.0": {
+      "name": "com.unity.modules.vectorgraphics",
+      "displayName": "Vector Graphics",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.vectorgraphics",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.vehicles@1.0.0": {
+      "name": "com.unity.modules.vehicles",
+      "displayName": "Vehicles",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.vehicles",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.video@1.0.0": {
+      "name": "com.unity.modules.video",
+      "displayName": "Video",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.video",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.wind@1.0.0": {
+      "name": "com.unity.modules.wind",
+      "displayName": "Wind",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.wind",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.xr@1.0.0": {
+      "name": "com.unity.modules.xr",
+      "displayName": "XR",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.xr",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.subsystems@1.0.0": {
+      "name": "com.unity.modules.subsystems",
+      "displayName": "Subsystems",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.subsystems",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.modules.hierarchycore@1.0.0": {
+      "name": "com.unity.modules.hierarchycore",
+      "displayName": "Hierarchy Core",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.modules.hierarchycore",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.ext.nunit@2.1.1": {
+      "name": "com.unity.ext.nunit",
+      "displayName": "Custom NUnit",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.ext.nunit@f6178be85c6e",
+      "fingerprint": "f6178be85c6e316d675e3a12beb97f44a0c93e68",
+      "version": "2.1.1",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.2d.animation@17.0.4": {
+      "name": "com.unity.2d.animation",
+      "displayName": "2D Animation",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.2d.animation@0bf836de67c4",
+      "fingerprint": "0bf836de67c4351117fc6489ffc528d490e2191a",
+      "editorCompatibility": "6000.7.0b1",
+      "version": "17.0.4",
+      "source": "registry",
+      "testable": false
+    },
+    "com.unity.2d.pixel-perfect@6.0.0": {
+      "name": "com.unity.2d.pixel-perfect",
+      "displayName": "2D Pixel Perfect",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.2d.pixel-perfect@a860cb24a0cc",
+      "fingerprint": "a860cb24a0ccd3450cfd7a009b379fa98c353b6f",
+      "editorCompatibility": "6000.5.0a7",
+      "version": "6.0.0",
+      "source": "registry",
+      "testable": false
+    },
+    "com.unity.2d.psdimporter@16.0.3": {
+      "name": "com.unity.2d.psdimporter",
+      "displayName": "2D PSD Importer",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.2d.psdimporter@965ce805bb30",
+      "fingerprint": "965ce805bb302a574a0bb7c217da9d2c820ebc30",
+      "editorCompatibility": "6000.7.0a5",
+      "version": "16.0.3",
+      "source": "registry",
+      "testable": false
+    },
+    "com.unity.2d.sprite@1.0.0": {
+      "name": "com.unity.2d.sprite",
+      "displayName": "2D Sprite",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.2d.sprite@f615b6c0cf4a",
+      "fingerprint": "f615b6c0cf4a42c6d11eeaf3bc298138e35074a6",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.2d.spriteshape@17.0.2": {
+      "name": "com.unity.2d.spriteshape",
+      "displayName": "2D SpriteShape",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.2d.spriteshape@14c66a85a681",
+      "fingerprint": "14c66a85a6810500fa01fc9e0ec8162c1a262cff",
+      "editorCompatibility": "6000.7.0a5",
+      "version": "17.0.2",
+      "source": "registry",
+      "testable": false
+    },
+    "com.unity.2d.tilemap@1.0.0": {
+      "name": "com.unity.2d.tilemap",
+      "displayName": "2D Tilemap Editor",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.2d.tilemap@cda6503ea02c",
+      "fingerprint": "cda6503ea02cd293f5b9a1dadd95a523f9a1d358",
+      "version": "1.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.2d.tilemap.extras@10.0.2": {
+      "name": "com.unity.2d.tilemap.extras",
+      "displayName": "2D Tilemap Extras",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.2d.tilemap.extras@8449631a341d",
+      "fingerprint": "8449631a341d7dd354657cf937c1bcc7bdaab6df",
+      "editorCompatibility": "6000.7.0a6",
+      "version": "10.0.2",
+      "source": "registry",
+      "testable": false
+    },
+    "com.unity.2d.aseprite@7.0.2": {
+      "name": "com.unity.2d.aseprite",
+      "displayName": "2D Aseprite Importer",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.2d.aseprite@6cc81ed7b96c",
+      "fingerprint": "6cc81ed7b96cfb171d25bb4c2cf890fb66b41d60",
+      "editorCompatibility": "6000.7.0a5",
+      "version": "7.0.2",
+      "source": "registry",
+      "testable": false
+    },
+    "com.unity.2d.tooling@5.0.2": {
+      "name": "com.unity.2d.tooling",
+      "displayName": "2D Tooling",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.2d.tooling@db073d59ccd2",
+      "fingerprint": "db073d59ccd20702b5f43784cf96e7eadd082360",
+      "editorCompatibility": "6000.7.0a5",
+      "version": "5.0.2",
+      "source": "registry",
+      "testable": false
+    },
+    "com.unity.2d.common@16.0.2": {
+      "name": "com.unity.2d.common",
+      "displayName": "2D Common",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.2d.common@bae9d2d557e8",
+      "fingerprint": "bae9d2d557e82bf00b1654df6402629e9242793b",
+      "editorCompatibility": "6000.7.0a5",
+      "version": "16.0.2",
+      "source": "registry",
+      "testable": false
+    },
+    "com.unity.mathematics@1.4.0": {
+      "name": "com.unity.mathematics",
+      "displayName": "Mathematics",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.mathematics@8306a64d0cd6",
+      "fingerprint": "8306a64d0cd683e2e50ce0d909c1f82e70f75669",
+      "version": "1.4.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.burst@2.0.0": {
+      "name": "com.unity.burst",
+      "displayName": "Burst",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.burst@626e66ab421b",
+      "fingerprint": "626e66ab421bf31cfa602bb20675290e2a514b01",
+      "version": "2.0.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.collections@6.7.0": {
+      "name": "com.unity.collections",
+      "displayName": "Collections",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.collections@6d25d07c5a2e",
+      "fingerprint": "6d25d07c5a2e520fa64fcfe964f2677eae70e0f1",
+      "version": "6.7.0",
+      "source": "builtin",
+      "testable": false
+    },
+    "com.unity.nuget.mono-cecil@1.11.6": {
+      "name": "com.unity.nuget.mono-cecil",
+      "displayName": "Mono Cecil",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.nuget.mono-cecil@ecb9724e46ff",
+      "fingerprint": "ecb9724e46fff855c46a4f37f0a3377a3cfffc06",
+      "editorCompatibility": "2019.4.0a1",
+      "version": "1.11.6",
+      "source": "registry",
+      "testable": false
+    },
+    "com.unity.test-framework.performance@6.7.0": {
+      "name": "com.unity.test-framework.performance",
+      "displayName": "Performance testing API",
+      "resolvedPath": "C:\\Users\\jgarr\\Dev\\Band-game\\Unity\\LastExit\\Library\\PackageCache\\com.unity.test-framework.performance@df7918ed21f5",
+      "fingerprint": "df7918ed21f5af0ef2a76afc6bf76100e2d16a57",
+      "version": "6.7.0",
+      "source": "builtin",
+      "testable": false
+    }
+  }
+}
