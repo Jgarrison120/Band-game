@@ -30,7 +30,14 @@ namespace LastExit
         public ProductData[] products;
         public ShopData[] shops;
         public TrackData[] tracks;
-        public static Catalog Load() => JsonUtility.FromJson<Catalog>(Resources.Load<TextAsset>("LastExit/Catalog").text);
+        public static Catalog Load()
+        {
+            var data = JsonUtility.FromJson<Catalog>(Resources.Load<TextAsset>("LastExit/Catalog").text);
+            data.shops = data.shops.Append(new ShopData { id = "press", name = "The Press",
+                items = Merch.Goods.Select(g => g.id).ToArray() }).ToArray();
+            data.products = data.products.Concat(Merch.Goods.Select(g => g.Pack)).ToArray();
+            return data;
+        }
         public VehicleData Vehicle(string id) => vehicles.First(v => v.id == id);
         public CountryData Country(string id) => countries.First(v => v.id == id);
         public GenreData Genre(string id) => genres.First(v => v.id == id);
@@ -49,7 +56,8 @@ namespace LastExit
     }
     [Serializable] public sealed class Stop
     {
-        public int id, depth, recruit, sale;
+        public int id, depth, recruit, story;
+        public bool merchDone;
         public float x, y;
         public float latitude, longitude;
         public string city, region, abbr, type, shop, encounter, effect, sceneGenre, recruitGenre, songReward;
@@ -68,6 +76,7 @@ namespace LastExit
         public List<Musician> crew = new List<Musician>();
         public List<Stop> nodes = new List<Stop>();
         public List<int> path = new List<int> { 0 };
+        public int[] merch = new int[Merch.Goods.Length];
         public List<string> tracks = new List<string>(), cargo = new List<string> { "snacks" },
             cards = new List<string>(), stockBought = new List<string>();
     }
@@ -120,6 +129,7 @@ namespace LastExit
         }
         public static void UpgradeMembers(Tour run)
         {
+            Array.Resize(ref run.merch, Merch.Goods.Length);
             // Unity serializes null inline classes as empty objects; these are not recruitment offers.
             foreach (var node in run.nodes) if (string.IsNullOrWhiteSpace(node.candidate?.name)) node.candidate = null;
             foreach (var m in run.crew.Concat(run.nodes.Where(n => n.candidate != null).Select(n => n.candidate)))

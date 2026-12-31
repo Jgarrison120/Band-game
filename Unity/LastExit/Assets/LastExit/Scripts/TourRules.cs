@@ -139,28 +139,45 @@ namespace LastExit
             if (!(id == "coffee" || id == "snacks") || !r.cargo.Remove(id)) return false;
             Recover(r, id == "coffee" ? 2 : 1); return true;
         }
-        public bool CanBuy(Tour r, string id)
+        public const int SongPrice = 45;
+        public bool CanBuy(Tour r, string id) => PurchaseBlock(r, id) == null;
+        public string PurchaseBlock(Tour r, string id)
         {
             var p = Data.products.FirstOrDefault(v => v.id == id);
-            if (p == null || r.cash < p.price || r.stockBought.Contains(id)) return false;
-            if (id == "seats") return r.capacity < 6;
-            if (id == "shield" || id == "chant") return !r.cards.Contains(id);
-            return r.cargo.Count < Data.Vehicle(r.vehicle).trunk && !(id == "strings" && r.cargo.Contains(id));
+            if (p == null) return "Unavailable";
+            if (r.stockBought.Contains(id)) return "Purchased";
+            if (Merch.Index(id) >= 0) return r.cash < p.price ? "Short $" + (p.price - r.cash) : null;
+            if (id == "seats")
+            {
+                if (r.capacity >= 6) return "Max seats";
+            }
+            else if (id == "shield" || id == "chant")
+            {
+                if (r.cards.Contains(id)) return "Owned";
+            }
+            else
+            {
+                if (id == "strings" && r.cargo.Contains(id)) return "Equipped";
+                if (r.cargo.Count >= Data.Vehicle(r.vehicle).trunk) return "Trunk full";
+            }
+            return r.cash < p.price ? "Short $" + (p.price - r.cash) : null;
         }
         public bool Buy(Tour r, string id)
         {
             if (r.phase != "stop" || Current(r).type != "shop" ||
                 !Data.shops.First(s => s.id == Current(r).shop).items.Contains(id) || !CanBuy(r, id)) return false;
             r.cash -= Data.Product(id).price; r.stockBought.Add(id);
-            if (id == "seats") r.capacity++; else if (id == "shield" || id == "chant") r.cards.Add(id); else r.cargo.Add(id);
+            int merch = Merch.Index(id);
+            if (merch >= 0) r.merch[merch] += Merch.Goods[merch].units;
+            else if (id == "seats") r.capacity++; else if (id == "shield" || id == "chant") r.cards.Add(id); else r.cargo.Add(id);
             if (r.cash <= 0) Result(r, "Out of tour money", "The last purchase emptied your fund.");
             return true;
         }
         public bool BuySong(Tour r, string id)
         {
             if (r.phase != "stop" || Current(r).type != "shop" || Current(r).shop != "music" ||
-                !Current(r).songStock.Contains(id) || r.tracks.Contains(id) || r.cash < 45) return false;
-            r.cash -= 45; r.tracks.Add(id);
+                !Current(r).songStock.Contains(id) || r.tracks.Contains(id) || r.cash < SongPrice) return false;
+            r.cash -= SongPrice; r.tracks.Add(id);
             if (r.cash <= 0) Result(r, "Out of tour money", "The sheet music took the remaining cash.");
             return true;
         }
@@ -223,7 +240,7 @@ namespace LastExit
                     e.title = "Homemade demos"; e.body = demo == null ? "You know every song in this box." : "A songwriter offers " + demo.title + ".";
                     if (demo != null) e.choices.Add(new EventOption("demo", "Take the sheet music")); e.choices.Add(new EventOption("pass", "Leave it")); break;
                 case "hitch": case "session":
-                    var guest = Candidate(r); e.title = "The opening act";
+                    var guest = Candidate(r); e.title = n.encounter == "hitch" ? "Thumb out" : "The opening act";
                     e.body = guest == null ? "The local musicians trade tour stories." :
                         $"{guest.name} plays {Data.Genre(guest.genre).name} {guest.role.ToLower()} and brings {MemberSong(r, guest).title}.";
                     e.choices.Add(new EventOption("recruit", r.crew.Count < r.capacity ? "Invite them along" : "Fit another seat · $45",
@@ -234,8 +251,9 @@ namespace LastExit
                     e.choices.Add(new EventOption("spare", "Fit a spare", r.cargo.Contains("tire")));
                     e.choices.Add(new EventOption("tow", "Roadside service · $48")); e.choices.Add(new EventOption("patch", "Patch it · -2 stamina")); break;
                 case "merch":
-                    e.title = "Bootleg merch table"; e.body = "A record shop offers a corner of its sidewalk sale.";
-                    e.choices.Add(new EventOption("sell", "Work the table · +$" + n.sale + " · -1 stamina"));
+                    e.title = "Bootleg merch table";
+                    e.body = r.merch.Sum() == 0 ? "The shop throws in a sample box if you work the table." : "Bring your stock and keep what you sell.";
+                    e.choices.Add(new EventOption("sell", "Work the table · -1 stamina", Merch.CanOpen(r, n)));
                     e.choices.Add(new EventOption("rest", "Rest · +2 stamina")); break;
                 case "seat":
                     e.title = "The salvage yard"; e.body = "A mechanic has a folding bench for the van.";
@@ -246,8 +264,15 @@ namespace LastExit
                     e.choices.Add(new EventOption("toll", "Take the toll road · $26"));
                     e.choices.Add(new EventOption("patch", "Double back · -2 stamina")); break;
             }
+            if (n.encounter == "demo" || n.encounter == "scene" || n.encounter == "seat")
+            {
+                int i = Giveaway(n);
+                var pack = Merch.Goods[i];
+                e.choices.Insert(e.choices.Count - 1, new EventOption("stock", $"Take the spare {pack.name.ToLowerInvariant()}s ×{pack.units}"));
+            }
             return e;
         }
+        private static int Giveaway(Stop n) => (n.recruit + n.story + n.id) % Merch.Goods.Length;
         public bool Choose(Tour r, string id)
         {
             if (r.phase != "stop" || Current(r).type != "event" || !Event(r).choices.Any(c => c.id == id && c.enabled)) return false;
@@ -272,7 +297,11 @@ namespace LastExit
                 case "spare": r.cargo.Remove("tire"); body = "The spare is on."; break;
                 case "tow": r.cash -= 48; body = "Roadside service cost $48."; break;
                 case "patch": foreach (var m in r.crew) m.stamina = Math.Max(0, m.stamina - 2); body = "Everyone lost 2 stamina."; break;
-                case "sell": r.cash += n.sale; foreach (var m in r.crew) m.stamina = Math.Max(0, m.stamina - 1); body = "The table brought in $" + n.sale + "."; break;
+                case "sell": return false; // Only a completed merch shift can settle sales.
+                case "stock":
+                    int i = Giveaway(n); var pack = Merch.Goods[i];
+                    r.merch[i] += pack.units;
+                    body = $"You packed {pack.units} {pack.name.ToLowerInvariant()}s for the next merch table."; break;
                 case "rest": Recover(r, 2); body = "Everyone recovered 2 stamina."; break;
                 case "bench": r.cash -= 35; r.capacity++; body = "The lineup now has " + r.capacity + " seats."; break;
                 case "toll": r.cash -= 26; body = "The toll road cost $26."; break;

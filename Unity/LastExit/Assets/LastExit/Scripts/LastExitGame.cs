@@ -54,6 +54,8 @@ namespace LastExit
             root.AddToClassList("app");
             root.styleSheets.Add(Resources.Load<StyleSheet>("LastExit/UI/Game"));
             root.styleSheets.Add(Resources.Load<StyleSheet>("LastExit/UI/TourSetup"));
+            root.styleSheets.Add(Resources.Load<StyleSheet>("LastExit/UI/Shop"));
+            root.styleSheets.Add(Resources.Load<StyleSheet>("LastExit/UI/Road"));
             root.focusable = true;
             root.RegisterCallback<GeometryChangedEvent>(_ => root.EnableInClassList("compact", root.resolvedStyle.width < 1000 || root.resolvedStyle.height < 650));
             root.RegisterCallback<KeyDownEvent>(KeyDown, TrickleDown.TrickleDown);
@@ -93,7 +95,9 @@ namespace LastExit
             root.EnableInClassList("opening-mode", name == "menu");
             bool booking = name == "setup" || name == "routes";
             root.EnableInClassList("setup-mode", booking);
-            if (booking || name == "map" || name == "menu") return;
+            bool roadside = name == "shop" || name == "event" || name == "merch";
+            root.EnableInClassList("shop-mode", roadside);
+            if (booking || name == "map" || name == "menu" || roadside) return;
             var heading = Element("heading");
             var copy = Element("heading-copy"); copy.Add(Text(subtitle.ToUpperInvariant(), "eyebrow")); copy.Add(Text(title, "title")); heading.Add(copy);
             if (Run != null && name != "menu" && name != "setup")
@@ -180,24 +184,14 @@ namespace LastExit
             if (Run.phase == "map") { Map(); return; }
             if (Run.phase == "won" || Run.phase == "lost" || Run.phase == "encore") { Report(); return; }
             var n = Rules.Current(Run);
+            if (Run.phase == "stop" && n.type == "shop") { Shop(n); return; }
+            if (Run.phase == "homecoming" || (n.type == "event" && (Run.phase == "stop" || Run.phase == "result")))
+            { RoadEvent(n); return; }
             Display("stop", n.city + ", " + n.abbr, Run.name + " · " + n.region); var panel = Panel();
-            if (Run.phase == "homecoming")
-            {
-                var m = Run.crew.First(v => v.home == Run.pos); panel.Add(Text("Back home", "section-title")); panel.Add(Text(m.name + " wants to stay in their hometown."));
-                var actions = Actions(panel); actions.Add(Button("Offer $40", () => Mutate(() => Rules.Homecoming(Run, true)), true, Run.cash >= 40));
-                actions.Add(Button("Say goodbye", () => Mutate(() => Rules.Homecoming(Run, false)))); return;
-            }
             if (Run.phase == "result")
             {
                 panel.Add(Text(Run.resultTitle, "section-title")); panel.Add(Text(Run.resultBody));
                 panel.Add(Button("Back to map", () => { Run.phase = "map"; Save(); RenderTour(); }, true)); return;
-            }
-            if (Run.phase == "stop" && n.type == "shop") { Shop(panel); return; }
-            if (Run.phase == "stop" && n.type == "event")
-            {
-                if (n.encounter == "hitch" || n.encounter == "session") { Recruitment(panel); return; }
-                var e = Rules.Event(Run); panel.Add(Text(e.title, "section-title")); panel.Add(Text(e.body));
-                Paged(panel, e.choices, 3, (p, option) => p.Add(Button(option.label, () => Mutate(() => Rules.Choose(Run, option.id)), false, option.enabled))); return;
             }
             Soundcheck(panel);
         }
@@ -252,28 +246,6 @@ namespace LastExit
                 }, false, c.enabled)));
             });
         }
-        private void Shop(VisualElement panel)
-        {
-            var n = Rules.Current(Run); var shop = Data.shops.First(s => s.id == n.shop);
-            panel.Add(Text(shop.name, "section-title"));
-            var products = shop.items.ToList(); if (shop.id == "music") products.AddRange(n.songStock.Select(id => "song:" + id));
-            Paged(panel, products, 2, (p, id) =>
-            {
-                var card = Element("item-card");
-                if (id.StartsWith("song:"))
-                {
-                    var track = Data.Track(id.Substring(5)); card.Add(Text(track.title, "card-title")); card.Add(Text(Data.Genre(track.genre).name + " sheet music. Permanent setlist unlock."));
-                    card.Add(Button(Run.tracks.Contains(track.id) ? "Already learned" : "Learn · $45", () => Mutate(() => Rules.BuySong(Run, track.id)), false, !Run.tracks.Contains(track.id) && Run.cash >= 45));
-                }
-                else
-                {
-                    var product = Data.Product(id); card.Add(Text(product.name, "card-title")); card.Add(Text(product.detail));
-                    card.Add(Button("Buy · $" + product.price, () => Mutate(() => Rules.Buy(Run, id)), false, Rules.CanBuy(Run, id)));
-                }
-                p.Add(card);
-            });
-            panel.Add(Button("Leave shop", () => { Run.phase = "map"; Save(); RenderTour(); }, true));
-        }
         private void Soundcheck(VisualElement panel)
         {
             panel.Add(Text(Rules.Selected(Run).title, "section-title"));
@@ -286,6 +258,14 @@ namespace LastExit
             actions.Add(Button("Controls & lineup", () => ShowPopup("Stage controls", p => { var session = new RhythmSession(Rules, Run, Rules.Selected(Run), false); for (int i = 0; i < session.Band.Length; i++) p.Add(Text(session.KeyLabel(i) + " · " + session.Band[i].name + " · " + session.Band[i].role)); })));
             var t = Rules.Terms(Run); bool final = Run.phase != "warmup" && Rules.Current(Run).type == "final";
             panel.Add(Text($"Target: {(final ? t.crowd : 35)}% crowd and {(final ? t.accuracy : 30)}% notes. " + Rules.Chemistry(Run).name));
+            if (Run.phase == "stop")
+            {
+                var stop = Rules.Current(Run);
+                var preShow = Actions(panel);
+                preShow.Add(Button("Work the table", OpenMerch, false, Merch.CanOpen(Run, stop)));
+                preShow.Add(Text(stop.merchDone ? "Shift complete" : Run.merch.Sum() == 0 ?
+                    "Stock up at The Press or a mystery stop." : "Optional before the set · " + Merch.List(Run.merch), "muted"));
+            }
             if (Run.phase == "warmup") panel.Add(Button("Back to booking desk", () => { Run.phase = "map"; Save(); RenderTour(); }));
         }
         private string VenueDescription() => "Likes " + string.Join(" / ", Rules.Current(Run).likes.Select(g => Data.Genre(g).name)) +
@@ -294,7 +274,8 @@ namespace LastExit
         {
             if (transition) return;
             inventoryTab = tab; Display("inventory", Run.name, "Band & gear"); var panel = Panel(); var tabs = Actions(panel);
-            foreach (string id in new[] { "band", "gear", "cards", "setlist" }) tabs.Add(Button(id.ToUpperInvariant(), () => Inventory(id), id == tab));
+            foreach (string id in new[] { "band", "gear", "merch", "cards", "setlist" }) tabs.Add(Button(id.ToUpperInvariant(), () => Inventory(id), id == tab));
+            if (tab == "merch") MerchInventory(panel);
             if (tab == "band")
             {
                 panel.Add(Text(Run.crew.Count + "/" + Run.capacity + " seats · " + Rules.Chemistry(Run).name));
@@ -422,6 +403,7 @@ namespace LastExit
             (double)audioSource.timeSamples / audioSource.clip.frequency;
         private void Update()
         {
+            if (shift != null) { if (popup == null) UpdateMerch(Time.unscaledDeltaTime); return; }
             if (Session == null || paused) return;
             double now = SongTime;
             foreach (int lane in Session.Missed(now)) { judgment.text = "Miss"; lanes[lane].RemoveFromClassList("hit"); }
@@ -478,6 +460,11 @@ namespace LastExit
         }
         private void KeyDown(KeyDownEvent e)
         {
+            if (shift != null && e.keyCode == KeyCode.Escape)
+            {
+                if (popup == null) MerchHelp(); else ClosePopup();
+                e.StopImmediatePropagation(); return;
+            }
             if (Session == null) return;
             if (!held.Add(e.keyCode)) { e.StopImmediatePropagation(); return; }
             if (e.keyCode == KeyCode.Escape) { if (popup != null) ClosePopup(); else PauseMenu(); }
@@ -548,6 +535,7 @@ namespace LastExit
                 "Choose a country, then one of three itineraries before your first stop. Follow connected dates across the placemat. Drives cost fuel and stamina; hitting $0 ends the tour.",
                 "Shows earn cash and fans. Every musician gets one lane. Space belongs to drums. Hit notes on the gold line; green also counts. Use cards once per set.",
                 "Members bring one song. Learn more from mystery stops and music stores. Match the venue’s preferred genres for better door pay and fans.",
+                "Get merch at The Press or mystery stops. Work the table before a show or at a merch event. Open boxes, drag items to the bag, then drag the bag to the fan.",
                 "Styles stack their perks and drawbacks. A shared style gives In Sync. An equal split between two primary genres gives Genre Bender.",
                 "Complete your booking goals before the final stop. The booking desk offers warm-up shows and missing essentials. Beat the finale to retire or tour internationally forever.",
                 "The game checkpoints at tour stops, before and after events. A show or drive restarts from its last stop if you leave. Unity checkpoints are separate from the browser game."
