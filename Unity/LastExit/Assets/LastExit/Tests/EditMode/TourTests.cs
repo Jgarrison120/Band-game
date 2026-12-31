@@ -224,6 +224,94 @@ public sealed class TourTests
         Assert.That(tour.nodes.Select(n => new Vector2(n.x, n.y)), Is.EqualTo(coordinates));
         Assert.That(rules.TravelCost(tour, tour.nodes[tour.nodes[0].links[0]]).cost, Is.EqualTo(cost));
     }
+    [Test] public void MerchOnlySubstitutesAtExactValueWhenOutOfStock()
+    {
+        int[] record = { 1, 0, 0, 0 }, stickers = { 0, 3, 0, 0 };
+        Assert.That(MerchShift.Matches(stickers, record, stickers));
+        Assert.That(MerchShift.Matches(new[] { 1, 3, 0, 0 }, record, stickers), Is.False);
+        Assert.That(MerchShift.Matches(stickers, record, new[] { 0, 2, 0, 0 }), Is.False);
+        Assert.That(MerchShift.Matches(new[] { 0, 5, 0, 1 }, new[] { 1, 0, 0, 1 }, new[] { 0, 5, 0, 0 }), Is.False);
+        Assert.That(MerchShift.Matches(new[] { 0, 3, 0, 1 }, new[] { 1, 0, 0, 1 }, new[] { 0, 3, 0, 1 }));
+    }
+
+    [Test] public void MerchOrdersRecoverFromMistakesAndSettleOnlyOnce()
+    {
+        var tour = Fresh();
+        var node = tour.nodes.First(n => n.type == "show");
+        tour.pos = node.id; tour.phase = "stop";
+        Assert.That(Merch.CanOpen(tour, node), Is.False);
+        tour.merch[1] = 9;
+        var shift = new MerchShift(tour, 72);
+        shift.Next();
+        Assert.That(shift.Pack(1), Is.False);
+        shift.Restock(1); shift.Pack(1); shift.Pack(1);
+        Assert.That(shift.HandOver(), Is.False);
+        Assert.That(shift.Seconds, Is.EqualTo(MerchShift.Patience - 5));
+        shift.Remove(1); Assert.That(shift.HandOver());
+        shift.Next(); shift.Pack(1); shift.Tick(26);
+        Assert.That(shift.Lost, Is.EqualTo(1)); Assert.That(shift.Bag.Sum(), Is.Zero);
+        Assert.That(shift.Stock[1], Is.EqualTo(8));
+        shift.Next();
+        Assert.That(shift.HasShortage);
+        for (int i = 0; i < Merch.Value(shift.Order) / 5; i++)
+        {
+            if (shift.Table[1] == 0) shift.Restock(1);
+            Assert.That(shift.Pack(1));
+        }
+        Assert.That(shift.HandOver());
+        Assert.That(tour.cash, Is.EqualTo(350)); Assert.That(tour.merch[1], Is.EqualTo(9));
+        Assert.That(shift.Settle(tour)); Assert.That(shift.Settle(tour), Is.False);
+        Assert.That(tour.phase, Is.EqualTo("stop"));
+        Assert.That(tour.cash, Is.EqualTo(350 + shift.Revenue));
+        Assert.That(tour.merch[1], Is.EqualTo(9 - shift.Revenue / 5));
+        Assert.That(Merch.CanOpen(tour, node), Is.False);
+    }
+
+    [Test] public void ThePressAndEventStockDoNotUseCargoOrPayForAnUnplayedShift()
+    {
+        var tour = Fresh();
+        tour.phase = "stop";
+        tour.pos = tour.nodes.First(n => n.shop == "press").id;
+        while (tour.cargo.Count < data.Vehicle(tour.vehicle).trunk) tour.cargo.Add("coffee");
+        foreach (var item in Merch.Goods)
+        {
+            Assert.That(rules.Buy(tour, item.id));
+            Assert.That(rules.Buy(tour, item.id), Is.False);
+        }
+        int total = tour.merch.Sum();
+        var stop = tour.nodes.First(n => n.type == "event");
+        tour.pos = stop.id;
+        stop.encounter = "demo";
+        Assert.That(rules.Choose(tour, "stock")); Assert.That(tour.merch.Sum(), Is.GreaterThan(total));
+        stop.encounter = "merch"; tour.phase = "stop";
+        int cash = tour.cash, stamina = tour.crew[0].stamina;
+        Assert.That(rules.Choose(tour, "sell"), Is.False);
+        var shift = new MerchShift(tour, 44);
+        shift.Next(); shift.Tick(30); Assert.That(shift.Settle(tour));
+        Assert.That(tour.cash, Is.EqualTo(cash)); Assert.That(tour.phase, Is.EqualTo("result"));
+        Assert.That(tour.crew[0].stamina, Is.EqualTo(stamina - 1));
+        tour.merch = null;
+        Checkpoint.UpgradeMembers(tour); Assert.That(tour.merch, Has.Length.EqualTo(4));
+    }
+
+    [Test] public void ShopAvailabilityExplainsCashCargoAndUniqueUpgrades()
+    {
+        var tour = Fresh();
+        tour.cash = data.Product("tire").price - 1;
+        Assert.That(rules.PurchaseBlock(tour, "tire"), Is.EqualTo("Short $1"));
+        tour.cash = 350;
+        tour.cargo.Add("strings");
+        while (tour.cargo.Count < data.Vehicle(tour.vehicle).trunk) tour.cargo.Add("coffee");
+        Assert.That(rules.PurchaseBlock(tour, "strings"), Is.EqualTo("Equipped"));
+        Assert.That(rules.PurchaseBlock(tour, "tire"), Is.EqualTo("Trunk full"));
+        Assert.That(rules.CanBuy(tour, "seats"), Is.True);
+        Assert.That(rules.CanBuy(tour, "chant"), Is.True);
+        tour.capacity = 6;
+        tour.cards.Add("chant");
+        Assert.That(rules.PurchaseBlock(tour, "seats"), Is.EqualTo("Max seats"));
+        Assert.That(rules.PurchaseBlock(tour, "chant"), Is.EqualTo("Owned"));
+    }
+
     [Test] public void SongUnlocksArePermanentAndShopCanOnlySellItsOwnStock()
     {
         var tour = Fresh(); var node = tour.nodes.First(n => n.type == "shop"); tour.pos = node.id; tour.phase = "stop"; node.shop = "music";

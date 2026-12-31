@@ -25,7 +25,6 @@ namespace LastExit
         private void Recruitment(VisualElement panel)
         {
             var encounter = Rules.Event(Run); var guest = Rules.Candidate(Run);
-            panel.Add(Text(encounter.title, "section-title"));
             if (guest == null)
             {
                 panel.Add(Text(encounter.body));

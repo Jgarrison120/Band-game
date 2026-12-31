@@ -45,7 +45,8 @@ namespace LastExit
         private List<Stop> Build(MapCountry atlas, MapPlace start, MapPlace end, int dates)
         {
             var nodes = new List<Stop>();
-            var shops = Shuffle(data.shops.Select(s => s.id)); int shopIndex = 0;
+            var shops = Shuffle(data.shops.Where(s => s.id != "press").Select(s => s.id)); int shopIndex = 0;
+            int pressDate = Pick(new[] { 2, 6 });
             // Reserve the complete primary itinerary first. Side branches must not consume a later tour date's city.
             var interior = Interior(atlas, start, end); var main = new List<MapPlace> { start };
             Vector2 previous = start.Position;
@@ -80,9 +81,9 @@ namespace LastExit
                     string type = depth == 0 ? "start" : depth == dates ? "final" : types[i];
                     nodes.Add(new Stop { id = nodes.Count, depth = depth, city = place.city, region = place.region, abbr = place.abbr,
                         x = place.x, y = place.y, latitude = place.latitude, longitude = place.longitude, type = type,
-                        shop = type == "shop" ? shops[shopIndex++ % shops.Count] : "",
+                        shop = type != "shop" ? "" : depth == pressDate ? "press" : shops[shopIndex++ % shops.Count],
                         encounter = type == "event" ? Pick(new[] { "flat", "hitch", "merch", "seat", "lost", "session", "scene", "demo" }) : "",
-                        effect = Pick(new[] { "Heckler", "Sprained knee", "House crowd" }), sale = Pick(new[] { 46, 62, 78 }),
+                        effect = Pick(new[] { "Heckler", "Sprained knee", "House crowd" }), story = random.Next(3),
                         recruit = random.Next(data.members.Length), sceneGenre = Pick(data.genres).id, recruitGenre = Pick(data.genres).id,
                         likes = tastes.Take(2).ToList(), dislikes = tastes.Skip(2).Take(1).ToList(),
                         songStock = Shuffle(data.tracks).Take(3).Select(t => t.id).ToList(), songReward = Pick(data.tracks).id });

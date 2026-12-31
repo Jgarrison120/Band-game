@@ -327,6 +327,180 @@ public sealed class ScreenTests
         Assert.That(System.IO.File.Exists(Checkpoint.PathName) ? System.IO.File.ReadAllText(Checkpoint.PathName) : null, Is.EqualTo(original));
     }
 
+    private static void Drag(VisualElement source, VisualElement destination)
+    {
+        var point = destination.worldBound.center;
+        using (var e = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = source.worldBound.center }))
+        { e.target = source; source.SendEvent(e); }
+        using (var e = PointerMoveEvent.GetPooled(new Event { type = EventType.MouseDrag, button = 0, mousePosition = point }))
+        { e.target = source; source.SendEvent(e); }
+        using (var e = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = point }))
+        { e.target = source; source.SendEvent(e); }
+    }
+
+    [UnityTest] public IEnumerator RoadStoriesAndMerchDragWorkFromEventsAndShows()
+    {
+        string[] paths = { Checkpoint.PathName, Checkpoint.PathName + ".bak", Checkpoint.PathName + ".tmp" };
+        var originals = paths.Select(p => File.Exists(p) ? File.ReadAllBytes(p) : null).ToArray();
+        var tour = new TourRules(Catalog.Load(), 11).NewTour("High Beam", "US", "van", "starter", "emo", "club");
+        tour.pos = tour.nodes.First(n => n.type == "event").id;
+        tour.phase = "stop";
+        var target = new RenderTexture(1280, 720, 0); target.Create();
+        UIDocument document = null;
+        try
+        {
+            Checkpoint.Save(tour);
+            SceneManager.LoadScene("LastExit"); yield return null; yield return null;
+            var game = Object.FindAnyObjectByType<LastExitGame>();
+            document = game.GetComponent<UIDocument>();
+            document.panelSettings.targetTexture = target;
+            document.panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
+            var root = document.rootVisualElement;
+            SkipOpening(root);
+            var run = game.Run;
+            var stop = game.Rules.Current(run);
+            foreach (var kind in new[] { "flat", "hitch", "seat", "lost", "session", "scene", "demo", "merch" })
+            {
+                stop.encounter = kind;
+                for (int i = 0; i < 3; i++)
+                {
+                    stop.story = i;
+                    game.RenderTour(); yield return null; yield return null; Fits(root);
+                    Assert.That(root.Q<Image>(className: "road-picture").image.name, Is.EqualTo("road-stories-" + i));
+                    Assert.That(root.Q<Label>(className: "road-copy").text, Is.Not.Empty);
+                    if (kind == "merch" || (kind == "scene" && i == 1)) Capture(target, "last-exit-story-" + kind + i);
+                }
+            }
+            PressNamed(root, "event-sell"); yield return new WaitForSecondsRealtime(.8f);
+            Fits(root); Capture(target, "last-exit-merch-start");
+            for (int i = 0; i < 4; i++) PressNamed(root, "box-" + i);
+            yield return null; yield return null;
+            Capture(target, "last-exit-merch-counter");
+            var bag = root.Q("bag");
+            int wanted = System.Array.FindIndex(Merch.Goods, g => root.Q<Label>(className: "ticket").text.StartsWith(g.name));
+            int wrong = (wanted + 1) % 4;
+            Drag(root.Q("pile-" + wrong), bag); yield return null;
+            Assert.That(root.Q("bag-contents").ClassListContains("wrong-item"));
+            Assert.That(root.Q<Image>("customer").image.name, Is.EqualTo("merch-upset"));
+            yield return null; Capture(target, "last-exit-merch-wrong");
+            Drag(bag, root.Q("customer")); yield return null;
+            Assert.That(root.Q<Label>(className: "shift-feedback").text, Does.Contain("Wrong order"));
+            PressNamed(root, "remove-" + wrong);
+            Drag(root.Q("pile-" + wanted), bag); yield return null; yield return null;
+            Assert.That(bag.ClassListContains("bag-ready"), Is.True);
+            Assert.That(root.Q<Image>("customer").image.name, Is.EqualTo("merch-customers"));
+            Capture(target, "last-exit-merch-packed");
+            Drag(bag, root.Q("customer"));
+            yield return new WaitForSecondsRealtime(1.8f);
+            Assert.That(root.Q<Label>(className: "ticket").text, Does.Contain("+"));
+            Assert.That(Checkpoint.Load(game.Data).cash, Is.EqualTo(tour.cash));
+            Press(root, "Help & pause"); Press(root, "Resume");
+            Press(root, "End shift"); Press(root, "Pack up"); yield return null; yield return null;
+            Assert.That(run.phase, Is.EqualTo("result"));
+            Assert.That(Checkpoint.Load(game.Data).cash, Is.EqualTo(tour.cash + Merch.Goods[wanted].value));
+            Capture(target, "last-exit-merch-result");
+            run.pos = run.nodes.First(n => n.type == "show").id; run.phase = "stop";
+            run.merch = new[] { 1, 0, 0, 0 };
+            document.panelSettings.scale = 1.25f;
+            game.RenderTour(); yield return null; yield return null; Fits(root);
+            Press(root, "Work the table"); yield return new WaitForSecondsRealtime(.8f);
+            PressNamed(root, "box-0"); yield return null; yield return null;
+            Fits(root); Capture(target, "last-exit-merch-small");
+            Drag(root.Q("pile-0"), root.Q("bag"));
+            Drag(root.Q("bag"), root.Q("customer"));
+            yield return new WaitForSecondsRealtime(1.1f);
+            Press(root, "Back to soundcheck"); yield return null; yield return null;
+            Assert.That(root.Query<Button>().ToList().Single(b => b.text == "Work the table").enabledInHierarchy, Is.False);
+            Assert.That(Checkpoint.Load(game.Data).merch.Sum(), Is.Zero);
+            Assert.That(Checkpoint.Load(game.Data).nodes[run.pos].merchDone, Is.True);
+            Assert.That(root.Query<Button>().ToList().Any(b => b.text == "Start set" && b.enabledInHierarchy));
+        }
+        finally
+        {
+            if (document != null) document.panelSettings.targetTexture = null;
+            target.Release(); Object.Destroy(target);
+            for (int i = 0; i < paths.Length; i++)
+                if (originals[i] == null) { if (File.Exists(paths[i])) File.Delete(paths[i]); }
+                else File.WriteAllBytes(paths[i], originals[i]);
+        }
+    }
+
+    [UnityTest] public IEnumerator ShopsSavePurchasesAndShowAllStockAtBothWindowSizes()
+    {
+        string[] paths = { Checkpoint.PathName, Checkpoint.PathName + ".bak", Checkpoint.PathName + ".tmp" };
+        var originals = paths.Select(p => File.Exists(p) ? File.ReadAllBytes(p) : null).ToArray();
+        var data = Catalog.Load();
+        var tour = new TourRules(data, 24).NewTour("The Last Bus Out of Albuquerque", "US", "van", "starter", "rock", "club");
+        var stop = tour.nodes.First(n => n.type == "shop");
+        tour.pos = stop.id; tour.phase = "stop";
+        stop.songStock = data.tracks.Where(t => !tour.tracks.Contains(t.id)).Take(2).Select(t => t.id).Append(tour.tracks[0]).ToList();
+        try
+        {
+            Checkpoint.Save(tour);
+            SceneManager.LoadScene("LastExit"); yield return null; yield return null;
+            var game = Object.FindAnyObjectByType<LastExitGame>();
+            var document = game.GetComponent<UIDocument>();
+            var root = document.rootVisualElement;
+            SkipOpening(root);
+            var run = game.Run;
+            foreach (int width in new[] { 1280, 1024 })
+            {
+                var target = new RenderTexture(width, width * 9 / 16, 0); target.Create();
+                document.panelSettings.targetTexture = target;
+                document.panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
+                try
+                {
+                    foreach (var shop in data.shops)
+                    {
+                        run.phase = "stop"; run.stockBought.Clear();
+                        game.Rules.Current(run).shop = shop.id;
+                        game.RenderTour(); yield return null; yield return null; Fits(root);
+                        Assert.That(root.Q<Image>(className: "shop-sticker").image.name, Is.EqualTo(shop.id == "press" ? "merch-props" : "shop-" + shop.id));
+                        var items = root.Query(className: "shop-item").ToList();
+                        Assert.That(items.Count, Is.EqualTo(shop.items.Length + (shop.id == "music" ? stop.songStock.Count : 0)));
+                        foreach (var item in items)
+                        {
+                            Assert.That(item.Q<Button>().worldBound.height, Is.GreaterThanOrEqualTo(30));
+                            foreach (var label in item.Query<Label>().ToList())
+                            {
+                                Assert.That(label.worldBound.yMin, Is.GreaterThanOrEqualTo(item.worldBound.yMin - 1), label.text);
+                                Assert.That(label.worldBound.yMax, Is.LessThanOrEqualTo(item.worldBound.yMax + 1), label.text);
+                            }
+                        }
+                        Capture(target, "last-exit-shop-" + shop.id + "-" + width);
+                        Press(root, "Settings"); Press(root, "Close");
+                        Press(root, "Band & gear"); Press(root, "Back to stop");
+                        Assert.That(root.Q(className: "shop-" + shop.id), Is.Not.Null);
+                        if (width == 1280)
+                        {
+                            string id = shop.id == "music" ? stop.songStock[0] : shop.id == "mart" ? "seats" : shop.items[0];
+                            int cash = run.cash;
+                            PressNamed(root, "shop-buy-" + id);
+                            Assert.That(root.Q<Button>("shop-buy-" + id).enabledInHierarchy, Is.False);
+                            var saved = Checkpoint.Load(data);
+                            Assert.That(saved.cash, Is.EqualTo(cash - (shop.id == "music" ? TourRules.SongPrice : data.Product(id).price)));
+                            if (shop.id == "music") Assert.That(saved.tracks, Does.Contain(id));
+                            else if (shop.id == "press") Assert.That(saved.merch[0], Is.EqualTo(Merch.Goods[0].units));
+                            else if (shop.id == "mart") Assert.That(saved.capacity, Is.EqualTo(4));
+                            else Assert.That(saved.cargo, Does.Contain(id));
+                        }
+                        Press(root, "Leave shop");
+                        Assert.That(game.ScreenName, Is.EqualTo("map"));
+                        Assert.That(root.ClassListContains("shop-mode"), Is.False);
+                        Assert.That(Checkpoint.Load(data).phase, Is.EqualTo("map"));
+                    }
+                }
+                finally { document.panelSettings.targetTexture = null; target.Release(); Object.Destroy(target); }
+            }
+        }
+        finally
+        {
+            for (int i = 0; i < paths.Length; i++)
+                if (originals[i] == null) { if (File.Exists(paths[i])) File.Delete(paths[i]); }
+                else File.WriteAllBytes(paths[i], originals[i]);
+        }
+    }
+
     [UnityTest] public IEnumerator TourScreensFitAndARealAudioSetSettlesAtACheckpoint()
     {
         string[] paths = { Checkpoint.PathName, Checkpoint.PathName + ".bak", Checkpoint.PathName + ".tmp" };
