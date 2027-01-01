@@ -25,7 +25,7 @@ namespace LastExit
         private void Instruments(VisualElement panel)
         {
             panel.Add(Text("INSTRUMENT TECH", "case-title"));
-            panel.Add(Text("Tune boosts perfect hits. Look lifts the opening crowd. Broken gear takes its player off stage.", "muted"));
+            panel.Add(Text("Tune raises critical odds. Look boosts opening hype. Condition at 25 or less costs 3 hype per card.", "muted"));
             void Refresh() { Save(); Inventory("instruments"); }
             var all = Run.crew.Select(m => m.equipped).Concat(Run.spares).ToList();
             Paged(panel, all, 2, (host, item) =>

@@ -9,7 +9,9 @@ namespace LastExit
     {
         public string track, review, kind, member, decision, damage;
         public int hits, notes, crowd, pay, fans, bonus;
-        public bool warmup;
+        public bool warmup, performance;
+        public int tipBoost;
+        public string crowdRewards;
         public bool Pending => !string.IsNullOrEmpty(kind) && string.IsNullOrEmpty(decision);
     }
 

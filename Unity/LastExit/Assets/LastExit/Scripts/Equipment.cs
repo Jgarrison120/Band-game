@@ -19,7 +19,7 @@ namespace LastExit
         public static readonly (string id, string label, int price)[] Parts = {
             ("wheels", "Alloys   /   +3 MPG", 55), ("spoiler", "Spoiler   /   +5 mph", 35),
             ("stereo", "Sound system   /   +5 opening crowd", 60), ("rack", "Carrier rack   /   +3 cargo", 65),
-            ("beat", "On Beat sticker   /   +15 ms to hit", 40), ("line", "No Rush sticker   /   +8s per fan", 30),
+            ("beat", "On Beat sticker   /   +1 redraw per show", 40), ("line", "No Rush sticker   /   +8s per fan", 30),
             ("door", "Sold Out sticker   /   +10% door pay", 55), ("tip", "Big Spender sticker   /   +15% merch", 45)
         };
         public static bool Unlocked(string id) => id == "van" || PlayerPrefs.GetInt("LastExit.Ride." + id) == 1;

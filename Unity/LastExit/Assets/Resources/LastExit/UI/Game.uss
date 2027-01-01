@@ -103,29 +103,9 @@ Button.map-node:hover { background-color: rgb(242, 194, 118); border-color: rgb(
 .unity-base-text-field__input,
 .unity-base-popup-field__text,
 .unity-base-dropdown__label { color: rgb(0, 0, 0); }
-.show-stats { margin-bottom: 6px; }
-.crowd-meter { flex-grow: 1; min-width: 100px; margin-right: 10px; height: 25px; }
-.crowd-meter .unity-progress-bar__background { background-color: rgb(45, 55, 48); border-color: rgb(139, 148, 113); }
-.crowd-meter .unity-progress-bar__progress { background-color: rgb(134, 172, 99); }
-.crowd-meter .unity-progress-bar__title { color: rgb(250, 245, 221); -unity-font-style: bold; }
 .stage { flex-grow: 1; min-height: 100px; overflow: hidden; background-color: rgb(26, 23, 27); -unity-background-scale-mode: scale-and-crop; }
 .crowd-foreground { position: absolute; left: 0; right: 0; bottom: -10px; height: 42%; flex-direction: row; }
 .crowd-group { width: 16.6667%; height: 100%; opacity: .85; }
-.lane-row { flex-direction: row; flex-grow: 1; min-height: 0; padding: 0 12px; justify-content: center; }
-.lane-column { flex-grow: 1; flex-basis: 0; max-width: 230px; min-width: 0; margin: 0 5px; }
-.lane-identity { height: 94px; align-items: center; padding-top: 4px; background-color: rgba(16, 19, 22, .85); flex-shrink: 0; }
-.lane-identity .portrait { width: 42px; height: 48px; border-width: 1px; }
-.lane-name { font-size: 13px; margin-top: 3px; -unity-font-style: bold; }
-.lane { flex-grow: 1; min-height: 0; background-color: rgba(9, 14, 16, .67); border-left-width: 1px; border-right-width: 1px; border-color: rgba(222, 217, 184, .23); overflow: hidden; }
-.lane.hit { background-color: rgba(50, 87, 53, .64); }
-.timing-window { position: absolute; left: 0; right: 0; background-color: rgba(83, 177, 115, .45); border-top-width: 1px; border-bottom-width: 1px; border-color: rgb(157, 211, 142); }
-.perfect-window { position: absolute; left: 0; right: 0; background-color: rgba(255, 193, 69, .65); border-top-width: 2px; border-bottom-width: 2px; border-color: rgb(255, 225, 131); }
-.hit-line { position: absolute; left: 0; right: 0; height: 2px; background-color: rgb(255, 240, 182); }
-.note { position: absolute; left: 12%; right: 12%; height: 10px; border-radius: 4px; background-color: rgb(250, 235, 202); border-width: 2px; border-color: rgb(236, 140, 77); }
-Button.lane-key { height: 33px; min-height: 28px; padding: 3px; margin: 0; border-radius: 0; -unity-font-style: bold; flex-shrink: 0; }
-.show-controls { margin-top: 5px; }
-.judgment { flex-grow: 1; flex-shrink: 1; color: rgb(232, 212, 173); font-size: 16px; }
-.judgment.perfect { color: rgb(255, 215, 106); }
 .compact .header { height: 45px; padding: 3px 12px; }
 .compact .screen { padding: 6px 15px; }
 .compact .heading { margin-bottom: 4px; }
@@ -133,9 +113,6 @@ Button.lane-key { height: 33px; min-height: 28px; padding: 3px; margin: 0; borde
 .compact .panel { padding: 8px 14px; }
 .compact .opening-subtitle { font-size: 11px; letter-spacing: 2px; }
 .compact .portrait { width: 120px; height: 150px; }
-.compact .lane-identity { height: 76px; }
-.compact .lane-identity .portrait { width: 30px; height: 34px; }
-.compact .lane-name { font-size: 11px; }
 .compact .vehicle { height: 115px; }
 .compact Button { padding: 5px 9px; min-height: 30px; }
 .compact .footer { height: 21px; }

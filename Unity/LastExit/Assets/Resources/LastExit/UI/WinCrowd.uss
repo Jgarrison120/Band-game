@@ -1,0 +1,67 @@
+.live-set {
+    --gold: rgb(255, 202, 98); --aqua: rgb(88, 232, 205); --fire: rgb(255, 113, 52);
+    background-color: rgb(18, 14, 16); color: rgb(255, 236, 201);
+    flex-grow: 1; min-height: 0; -unity-background-scale-mode: scale-and-crop;
+}
+.live-set Button { border-radius: 0; margin: 0 4px; min-height: 0; padding: 7px 12px; background-color: rgb(37, 29, 28); border-color: rgb(191, 161, 117); color: rgb(255, 236, 201); -unity-font-style: bold; }
+.live-set Button:hover, .live-set Button:focus { border-color: var(--aqua); color: var(--aqua); }
+.live-header { height: 11%; padding: 0 3%; background-color: rgba(14, 11, 12, .82); }
+.live-title { flex-grow: 1; flex-basis: 0; min-width: 0; }
+.live-logo { color: var(--fire); -unity-font-style: bold-and-italic; font-size: 26px; }
+.live-track { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.round-name { rotate: -2deg; -unity-font-style: bold-and-italic; font-size: 22px; background-color: var(--aqua); color: rgb(25, 19, 20); padding: 5px 16px; }
+.live-score { margin: 0 4%; font-size: 16px; -unity-font-style: bold; color: var(--gold); }
+.live-stage { border-width: 2px 0; border-color: rgb(180, 97, 46); }
+.live-lights { position: absolute; top: 0; bottom: 0; left: 0; right: 0; background-color: rgb(241, 102, 43); }
+.round-risk { align-self: center; margin: 9px 0 0; background-color: rgb(18, 13, 14); padding: 4px 18px; font-size: 15px; -unity-font-style: bold; }
+.live-audiences { flex-shrink: 1; flex-grow: 1; padding: 0 3%; min-height: 0; }
+.live-set Button.live-ticket { width: 32%; flex-grow: 1; height: 84%; padding: 0; border-width: 2px; background-color: rgba(17, 13, 16, .91); align-items: center; flex-direction: row; justify-content: flex-start; }
+.live-set Button.live-ticket.targeted { border-color: var(--aqua); border-width: 4px; background-color: rgba(15, 49, 49, .96); }
+.live-set Button.live-ticket:hover { border-color: white; }
+.live-info { flex-grow: 1; padding: 0 3%; }
+.live-fan { height: 97%; width: 39%; align-self: flex-end; }
+.group-name { font-size: 20px; -unity-font-style: bold-and-italic; color: var(--cream); }
+.group-hype { font-size: 16px; color: var(--aqua); }
+.live-meter { height: 7px; margin: 5px 0; background-color: rgb(89, 69, 60); }
+.live-fill { height: 100%; background-color: var(--aqua); }
+.group-order { font-size: 16px; color: var(--cream); }
+.asking .group-order { color: var(--fire); }
+.group-prize { font-size: 13px; color: rgb(214, 198, 167); }
+.won-over .group-prize { color: var(--gold); }
+.live-desk { height: 9%; padding: 0 3%; background-color: rgb(22, 17, 17); }
+.live-energy { font-size: 21px; color: var(--gold); -unity-font-style: bold-and-italic; }
+.live-feedback { flex-grow: 1; flex-basis: 0; padding: 0 16px; font-size: 15px; }
+.live-set .live-desk Button.primary { background-color: var(--fire); color: rgb(25, 19, 19); }
+.live-set .live-desk Button.won-round { background-color: var(--aqua); }
+.live-hand { height: 36%; padding: 0 2.8%; }
+.live-set Button.move-card { padding: 4px; flex-grow: 1; flex-basis: 0; min-width: 0; height: 95%; align-items: stretch; flex-direction: column; border-width: 3px; border-color: rgb(206, 172, 125); background-color: transparent; color: rgb(35, 21, 18); }
+.live-set Button.move-match { border-color: var(--aqua); }
+.live-set Button.move-card:hover, .live-set Button.move-card:focus { border-color: white; translate: 0 -4px; }
+.live-set Button.move-card:disabled { opacity: .68; }
+.live-set Button.move-card.played { opacity: .42; }
+.move-art { flex-grow: 1; flex-basis: 0; min-height: 0; align-items: center; overflow: hidden; }
+.move-art .portrait { width: 100%; height: 100%; border-width: 0; }
+.move-art Label { position: absolute; background-color: rgb(27, 17, 19); color: rgb(255, 236, 204); padding: 2px 6px; }
+.move-cost { left: 4px; top: 4px; font-size: 22px; border-radius: 15px; width: 32px; height: 32px; -unity-text-align: middle-center; }
+.move-art .move-cost { color: var(--gold); }
+.move-sound { top: 5px; right: 4px; font-size: 12px; }
+.move-owner { bottom: 0; font-size: 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.move-title, .move-gain, .move-trick { -unity-text-align: middle-center; color: rgb(38, 21, 18); }
+.move-title { font-size: 18px; -unity-font-style: bold-and-italic; margin-top: 3px; }
+.move-gain { font-size: 18px; color: rgb(153, 43, 15); }
+.move-trick { font-size: 13px; }
+.live-bottom { height: 11%; padding: 0 3%; background-color: rgba(13, 10, 11, .9); }
+.live-chain { flex-grow: 1; flex-basis: 0; color: var(--aqua); -unity-font-style: bold; }
+.live-specials { flex-shrink: 1; }
+.live-specials Button { font-size: 13px; color: var(--gold); }
+.compact .live-set Button { padding: 4px 6px; font-size: 12px; }
+.compact .live-set Button.live-ticket { padding: 0; height: 90%; }
+.compact .live-set Button.move-card { padding: 3px; margin: 0 2px; }
+.compact .round-name, .compact .live-energy, .compact .live-logo { font-size: 16px; }
+.compact .live-score { margin: 0 2%; font-size: 12px; }
+.compact .live-set .move-title, .compact .group-name, .compact .move-gain { font-size: 14px; }
+.compact .live-chain, .compact .group-hype, .compact .group-order, .compact .live-feedback, .compact .round-risk { font-size: 12px; }
+.compact .round-risk { margin-top: 3px; padding: 2px 8px; }
+.compact .live-specials Button, .compact .move-trick, .compact .group-prize, .compact .move-owner, .compact .move-sound { font-size: 10px; }
+.compact .live-meter { height: 4px; margin: 2px 0; }
+.compact .move-cost { font-size: 16px; width: 24px; height: 24px; }

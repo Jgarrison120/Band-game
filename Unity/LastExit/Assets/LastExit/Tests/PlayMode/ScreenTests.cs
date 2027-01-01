@@ -352,13 +352,16 @@ public sealed class ScreenTests
         string original = System.IO.File.Exists(Checkpoint.PathName) ? System.IO.File.ReadAllText(Checkpoint.PathName) : null;
         game.StartShow(true, game.Data.tracks[0]); yield return null; yield return null;
         Assert.That(game.Session, Is.Not.Null); Assert.That(game.Session.Practice);
-        Assert.That(root.Query(className: "lane").ToList().Count, Is.EqualTo(game.Session.Band.Length));
-        foreach (var lane in root.Query(className: "lane").ToList()) Assert.That(lane.resolvedStyle.height, Is.GreaterThan(10));
-        Assert.That(root.Query(className: "perfect-window").ToList().Count, Is.EqualTo(game.Session.Band.Length));
+        Assert.That(root.Query(className: "move-card").ToList().Count, Is.EqualTo(5));
+        Assert.That(root.Query(className: "live-ticket").ToList().Count, Is.EqualTo(3));
         Assert.That(root.Q(className: "stage").worldBound.yMax, Is.LessThanOrEqualTo(root.worldBound.yMax));
         yield return new WaitForSecondsRealtime(.2f);
         Assert.That(game.SongTime, Is.GreaterThan(0));
-        game.Menu();
+        PressNamed(root, "group-1"); PressNamed(root, "special-ballad");
+        Assert.That(game.Session.Groups[1].gained, Is.EqualTo(14));
+        for (int i = 0; i < 5; i++) PressNamed(root, "end-round");
+        Assert.That(game.Session, Is.Null);
+        Press(root, "Close"); game.Menu();
         Assert.That(System.IO.File.Exists(Checkpoint.PathName) ? System.IO.File.ReadAllText(Checkpoint.PathName) : null, Is.EqualTo(original));
     }
 
@@ -790,7 +793,7 @@ public sealed class ScreenTests
             game.RenderTour(); yield return null; yield return null; Fits(root); Capture(target, "last-exit-shop");
             var mystery = game.Run.nodes.First(n => n.type == "event"); game.Run.pos = mystery.id; mystery.encounter = "scene";
             game.RenderTour(); yield return null; yield return null; Fits(root);
-            var show = game.Run.nodes.First(n => n.type == "show"); game.Run.pos = show.id;
+            game.Run.pos = game.Run.nodes.First(n => n.type == "show").id;
             game.RenderTour(); yield return null; yield return null; Fits(root);
             var setlist = root.Q<DropdownField>("show-setlist");
             for (int i = 0; i < game.Run.tracks.Count; i++)
@@ -808,15 +811,49 @@ public sealed class ScreenTests
             Assert.That(game.SongTime, Is.EqualTo(atPause).Within(.025));
             Press(root, "Resume set"); yield return null; yield return null;
             var audio = game.GetComponent<AudioSource>();
-            var first = game.Session.Notes[0]; audio.timeSamples = Mathf.RoundToInt((float)first.time * audio.clip.frequency);
-            var keys = new[] { KeyCode.A, KeyCode.S, KeyCode.D, KeyCode.F, KeyCode.G, KeyCode.H };
+            Assert.That(audio.loop);
+            Capture(target, "last-exit-show");
+            Press(root, "How to play"); yield return null; yield return null; Fits(root);
+            Press(root, "Got it"); PressNamed(root, "redraw");
+            int first = System.Array.FindIndex(game.Session.Hand, c => c.cost == 1);
             using (var key = KeyDownEvent.GetPooled(new Event { type = EventType.KeyDown,
-                keyCode = game.Session.KeyLabel(first.lane) == "SPACE" ? KeyCode.Space : keys[first.lane] })) root.SendEvent(key);
-            Assert.That(game.Session.Hits, Is.EqualTo(1), "Native keyboard events should hit the scheduled lane.");
-            yield return null; yield return null; Capture(target, "last-exit-show");
-            foreach (var note in game.Session.Notes.Where(n => !n.done)) game.Session.Hit(note.lane, note.time);
-            audio.timeSamples = audio.clip.samples - 100;
-            yield return new WaitForSecondsRealtime(.8f);
+                keyCode = (KeyCode)((int)KeyCode.Alpha1 + first) })) root.SendEvent(key);
+            Assert.That(game.Session.Hand[first].spent);
+            var small = new RenderTexture(1024, 576, 0); small.Create();
+            try
+            {
+                document.panelSettings.targetTexture = small;
+                yield return null; yield return null; yield return null;
+                Fits(root);
+                Assert.That(root.Q("play-0").worldBound.xMax, Is.LessThan(235));
+                Capture(small, "last-exit-show-compact");
+            }
+            finally
+            {
+                document.panelSettings.targetTexture = target;
+                small.Release(); Object.Destroy(small);
+            }
+            for (int turn = 1; turn <= 5; turn++)
+            {
+                var show = game.Session;
+                Assert.That(show.Round, Is.EqualTo(turn));
+                if (turn == 3) PressNamed(root, "special-chant");
+                for (int j = 0; j < show.Hand.Length; j++)
+                {
+                    if (show.Hand[j].spent || show.Hand[j].cost > show.Energy) continue;
+                    int index = System.Array.FindIndex(show.Groups, g => !g.Satisfied);
+                    PressNamed(root, "group-" + (index < 0 ? show.Hand[j].sound : index));
+                    PressNamed(root, "play-" + j);
+                }
+                if (turn == 4) PressNamed(root, "special-ballad");
+                yield return null; yield return null;
+                if (turn == 4) Capture(target, "last-exit-breakdown");
+                PressNamed(root, "end-round");
+            }
+            yield return null; yield return null;
+            Assert.That(audio.loop, Is.False);
+            Assert.That(game.Run.recap.performance);
+            Capture(target, "last-exit-crowd-result");
             Assert.That(game.Session, Is.Null); Assert.That(game.Run.phase, Is.EqualTo("result"));
             Assert.That(Checkpoint.Load(game.Data).phase, Is.EqualTo("result"));
             Fits(root);

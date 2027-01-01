@@ -83,7 +83,7 @@ namespace LastExit
                 (recap.crowd + 100 * recap.hits / Math.Max(1, recap.notes)) / 2;
             Discount = score < 40 ? 30 : score >= 75 ? 5 : 10;
             Limit = (score < 40 ? 16 : score >= 75 ? 34 : Patience) + (tour.mods.Contains("line") ? 8 : 0);
-            TipChance = Merch.Event(stop) ? 0 : Math.Max(0, score - 50);
+            TipChance = Merch.Event(stop) ? 0 : Math.Max(0, score - 50) + recap.tipBoost;
             bonus = tour.mods.Contains("tip") ? 15 : 0;
 
             // Allocate actual stock once, so simultaneous orders are initially fulfillable.

@@ -122,7 +122,7 @@ public sealed class TourTests
 
     [TestCase("rest", 2, 0)]
     [TestCase("clinic", 1, 35)]
-    public void InjuriesSkipOnlySubsequentSetsAndRestoreDrumLane(string choice, int duration, int cost)
+    public void InjuriesSkipOnlySubsequentSetsAndRestoreDrummer(string choice, int duration, int cost)
     {
         var tour = SuccessfulShow("fight");
         int cash = tour.cash;
@@ -136,18 +136,18 @@ public sealed class TourTests
         for (int i = duration; i > 0; i--)
         {
             tour.phase = "warmup";
-            var session = new RhythmSession(rules, tour, rules.Selected(tour), false);
+            var session = new CrowdSession(rules, tour, rules.Selected(tour), false);
             Assert.That(session.Band, Has.Length.EqualTo(1));
-            Assert.That(session.Notes.All(n => n.lane == 0));
+            Assert.That(session.Hand.All(c => c.player == session.Band[0]));
             Assert.That(member.injuredShows, Is.EqualTo(i));
             Assert.That(rules.Settle(tour, 78, 31, 40, tour.tracks[0]));
             Assert.That(member.injuredShows, Is.EqualTo(i - 1));
             Assert.That(tour.recap.Pending, Is.False);
             Assert.That(rules.CloseRecap(tour));
         }
-        var healed = new RhythmSession(rules, tour, rules.Selected(tour), false);
+        var healed = new CrowdSession(rules, tour, rules.Selected(tour), false);
         Assert.That(healed.Band, Has.Length.EqualTo(2));
-        Assert.That(healed.KeyLabel(1), Is.EqualTo("SPACE"));
+        Assert.That(healed.Band.Any(m => m.role == "Drums"));
     }
 
     [Test] public void InterviewIsOptionalAndRewardsOnlyOnce()
@@ -237,7 +237,7 @@ public sealed class TourTests
         tour.crew.Add(a); tour.crew.Add(b);
         Assert.That(rules.Chemistry(tour).name, Is.EqualTo("Genre Bender"));
         b.styles.Add("punk"); b.styles.Add("punk");
-        Assert.That(rules.Trait(b, g => g.window), Is.EqualTo(data.Genre("punk").window + data.Genre("folk").window).Within(.0001));
+        Assert.That(rules.Trait(b, g => g.hit), Is.EqualTo(data.Genre("punk").hit + data.Genre("folk").hit).Within(.0001));
         Assert.That(rules.Chemistry(tour).name, Is.EqualTo("In Sync"));
     }
     [Test] public void InternationalPreservesBandAssetsAndResetsLocalGoals()
@@ -454,26 +454,101 @@ public sealed class TourTests
         Assert.That(loaded.crew[0].styles, Is.EqualTo(tour.crew[0].styles));
         Assert.That(loaded.showTrack, Is.EqualTo(tour.showTrack));
     }
-    [Test] public void MusicianCountControlsLanesAndDrumsUseSpace()
+    [Test] public void PlayersSupplyMovesAndUnplayableMembersStayOut()
     {
-        var tour = Fresh(); tour.crew.Clear();
-        tour.crew.Add(rules.Member(data.members.First(m => m.role == "Drums").id, "rock"));
-        tour.crew.Add(rules.Member(data.members.First(m => m.role != "Drums").id, "punk"));
-        var session = new RhythmSession(rules, tour, data.tracks[0], true);
-        Assert.That(session.Band.Length, Is.EqualTo(2));
-        Assert.That(session.KeyLabel(0), Is.EqualTo("A")); Assert.That(session.KeyLabel(1), Is.EqualTo("SPACE"));
-        Assert.That(session.Notes.All(n => n.lane >= 0 && n.lane < 2));
+        var tour = Fresh();
+        tour.crew[1].equipped.condition = 0;
+        var show = new CrowdSession(rules, tour, data.tracks[0], true);
+        Assert.That(show.Band.Single(), Is.SameAs(tour.crew[0]));
+        Assert.That(show.Hand.All(c => c.player == show.Band[0]));
+        Assert.That(show.Hand.Distinct().Count(), Is.EqualTo(5));
+        Assert.That(show.Redraw());
+        Assert.That(show.Redraw(), Is.False);
     }
-    [Test] public void TimingJudgmentAndCardsRespectWindowsAndSingleUse()
+
+    [Test] public void PlayCostsEnergyAndEachSpecialCanOnlyBeUsedOnce()
     {
-        var session = new RhythmSession(rules, Fresh(), data.tracks[0], true);
-        var note = session.Notes[0]; var hit = session.Hit(note.lane, note.time + .02);
-        Assert.That(hit.perfect, Is.True); Assert.That(session.Hits, Is.EqualTo(1));
-        var next = session.Notes[1]; var early = session.Hit(next.lane, next.time - .1);
-        Assert.That(early.hit, Is.True); Assert.That(early.perfect, Is.False);
-        var late = session.Notes[2]; session.Missed(late.time + .5).ToArray(); Assert.That(late.done, Is.True);
-        Assert.That(session.PlayCard("ballad", 0)); Assert.That(session.PlayCard("ballad", 1), Is.False);
+        var show = new CrowdSession(rules, Fresh(), data.tracks[0], true);
+        int i = System.Array.FindIndex(show.Hand, m => m.cost == 1);
+        var move = show.Hand[i];
+        Assert.That(show.Select(move.sound));
+        int gain = show.Gain(move);
+        Assert.That(show.Use("chant"));
+        Assert.That(show.Gain(move), Is.EqualTo(gain * 2));
+        Assert.That(show.Play(i));
+        Assert.That(show.Energy, Is.EqualTo(move.trick == CrowdSession.Trick.Refund ? 3 : 2));
+        Assert.That(show.Play(i) || show.Use("chant") || show.Redraw(), Is.False);
+        Assert.That(show.Groups[move.sound].gained, Is.GreaterThanOrEqualTo(gain * 2));
+        Assert.That(show.Use("ballad"));
+        Assert.That(show.Ready);
+        show.EndRound();
+        Assert.That(show.Met, Is.EqualTo(1));
+        Assert.That(show.Use("ballad"), Is.False);
+        Assert.That(show.Use("shield"));
+        int crowd = show.Crowd;
+        show.EndRound();
+        Assert.That(show.Met, Is.EqualTo(1));
+        Assert.That(show.Crowd, Is.EqualTo(crowd));
     }
+
+    [Test] public void AChorusTrioLiftsEveryGroupAndShowsRemainingSounds()
+    {
+        var show = new CrowdSession(rules, Fresh(), data.tracks[0], true);
+        Assert.That(show.TrioBonus, Is.EqualTo(6));
+        show.EndRound();
+        Assert.That(show.Twist, Does.Contain("Spotlight"));
+        show.EndRound();
+        Assert.That(show.Hand.Select(c => c.title).Distinct().Count(), Is.EqualTo(5));
+        Assert.That(show.Hand.Select(c => c.player).Distinct(), Is.EquivalentTo(show.Band));
+        show.Select(0);
+        for (int i = 0; i < 3; i++)
+        {
+            var card = show.Hand[i];
+            card.sound = i; card.cost = 1; card.trick = CrowdSession.Trick.None;
+            Assert.That(show.MissingSounds, Does.Contain(CrowdSession.Sounds[i]));
+            Assert.That(show.Play(i));
+            Assert.That(show.MissingSounds, Does.Not.Contain(CrowdSession.Sounds[i]));
+            Assert.That(show.Groups[1].gained, Is.EqualTo(i == 2 ? 10 : 0));
+        }
+        Assert.That(show.Groups[2].gained, Is.EqualTo(10));
+    }
+
+    [Test] public void WinningAllSectionsAddsRewardsOnceAndCarriesTipsToTheTable()
+    {
+        var tour = Fresh();
+        tour.pos = tour.nodes.First(n => n.type == "show").id;
+        tour.phase = "stop";
+        var baseline = JsonUtility.FromJson<Tour>(JsonUtility.ToJson(tour));
+        var show = new CrowdSession(rules, tour, rules.Selected(tour), false);
+        while (!show.Finished)
+        {
+            foreach (var group in show.Groups) { group.hype = 80; group.gained = group.request; }
+            show.EndRound();
+        }
+        Assert.That(rules.Settle(baseline, 80, 5, 5, show.Track.id));
+        Assert.That(rules.Settle(tour, show));
+        Assert.That(rules.Settle(tour, show), Is.False);
+        Assert.That(tour.recap.pay, Is.EqualTo(baseline.recap.pay + 20));
+        Assert.That(tour.recap.fans, Is.EqualTo(baseline.recap.fans + 6));
+        var restored = JsonUtility.FromJson<Tour>(JsonUtility.ToJson(tour));
+        Assert.That(new MerchShift(restored, 15).TipChance, Is.EqualTo(55));
+    }
+
+    [Test] public void MissingEveryRequestLosesTheFinaleAndCannotPayTwice()
+    {
+        var tour = Fresh();
+        tour.pos = tour.nodes.Last().id; tour.phase = "stop";
+        var show = new CrowdSession(rules, tour, rules.Selected(tour), false);
+        Assert.That(rules.Settle(tour, show), Is.False);
+        for (int i = 0; i < CrowdSession.Rounds; i++) Assert.That(show.EndRound());
+        Assert.That(show.Twist, Is.Not.Empty);
+        Assert.That(show.EndRound() || show.Play(0) || show.Use("ballad"), Is.False);
+        Assert.That(rules.Settle(tour, show));
+        Assert.That(tour.phase, Is.EqualTo("lost"));
+        Assert.That(rules.Settle(tour, show), Is.False);
+        Assert.That(tour.recap.performance && tour.recap.notes == 5 && tour.recap.hits == 0);
+    }
+
     [Test] public void AllFifteenAudioClipsAndBeatMapsAreImported()
     {
         Assert.That(data.tracks.Length, Is.EqualTo(15));
@@ -630,23 +705,22 @@ public sealed class TourTests
         Assert.That(tour.recap.fans, Is.GreaterThan(control.recap.fans));
     }
 
-    [Test] public void DifficultyRespectsTheRecordedChartAndTimingSticker()
+    [Test] public void DifficultyRaisesRequestsAndStickerAddsARedraw()
     {
         var tour = Fresh("starter"); var track = rules.Selected(tour);
         tour.pos = tour.nodes.First(n => n.type == "show").id;
         rules.Current(tour).dislikes.Clear();
-        var easy = new RhythmSession(rules, tour, track, false);
+        var easy = new CrowdSession(rules, tour, track, false);
         tour.crew[0].styles.Clear(); tour.crew[0].styles.Add("folk");
-        int clash = RhythmSession.Level(tour, track);
+        int clash = CrowdSession.Level(tour, track);
         Assert.That(clash, Is.GreaterThan(easy.Difficulty));
         tour.pos = tour.nodes.Last().id;
-        var hard = new RhythmSession(rules, tour, track, false);
+        var hard = new CrowdSession(rules, tour, track, false);
         Assert.That(hard.Difficulty, Is.GreaterThan(clash));
-        Assert.That(hard.Notes.Count, Is.GreaterThan(easy.Notes.Count));
-        Assert.That(hard.Notes.All(n => track.beats.Contains(n.time)));
-        Assert.That(hard.Window(0, 0), Is.LessThan(easy.Window(0, 0)));
+        Assert.That(hard.Groups.Max(g => g.request), Is.GreaterThan(easy.Groups.Max(g => g.request)));
+        Assert.That(hard.Decay, Is.GreaterThan(easy.Decay));
         Assert.That(Garage.Install(tour, "beat"));
-        var helped = new RhythmSession(rules, tour, track, false);
-        Assert.That(helped.Window(0, 0), Is.GreaterThan(hard.Window(0, 0)));
+        var helped = new CrowdSession(rules, tour, track, false);
+        Assert.That(helped.Redraws, Is.EqualTo(hard.Redraws + 1));
     }
 }

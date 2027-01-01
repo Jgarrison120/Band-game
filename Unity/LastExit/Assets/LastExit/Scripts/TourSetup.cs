@@ -273,7 +273,7 @@ namespace LastExit
                 Term("Gear", t.strings ? "Fresh strings" : "Any");
                 card.Add(Text("FINAL SHOW", "terms-heading"));
                 Term("Crowd", t.crowd + "%");
-                Term("Notes hit", t.accuracy + "%");
+                Term("Rounds won", CrowdSession.Required(t.accuracy) + "/5");
                 MarkChoice(card, t.id == draftContract, "CHOOSE CONTRACT");
 
                 void Term(string caption, string value)
