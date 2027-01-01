@@ -210,6 +210,8 @@ namespace LastExit
         {
             transition = true; var dest = Run.nodes[id]; var trip = Rules.TravelCost(Run, dest);
             Display("travel", "");
+            // Shops already play their own entrance cue, even with travel animation disabled.
+            if (dest.type != "shop") Cue("scratch", .12f);
             var highway = new Highway(Run.vehicle, Rules.Current(Run), dest, trip, Run.mods);
             screen.Add(highway);
             float start = Time.unscaledTime;

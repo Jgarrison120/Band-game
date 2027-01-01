@@ -64,8 +64,9 @@ namespace LastExit
             }
             void Feature(int index, string headline, string storyText)
             {
-                var photo = Art(index < 0 ? "show-crowd" : "encore-print", "backstage-print");
-                if (index >= 0)
+                string artwork = index switch { -1 => "show-crowd", 1 => "encore-journalist", _ => "encore-print" };
+                var photo = Art(artwork, "backstage-print");
+                if (artwork == "encore-print")
                     photo.uv = new Rect(index % 2 * .5f + .003f, index < 2 ? .503f : .003f, .494f, .494f);
                 photo.scaleMode = ScaleMode.ScaleAndCrop;
                 story.Add(photo);
