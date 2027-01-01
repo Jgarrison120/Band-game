@@ -205,6 +205,11 @@ namespace LastExit
         private IEnumerator Drive(int id)
         {
             transition = true; var dest = Run.nodes[id]; var trip = Rules.TravelCost(Run, dest);
+            if (motion && screen.Q<RouteMap>() is RouteMap board)
+            {
+                HideStopCard();
+                yield return board.MovePin(dest);
+            }
             Display("travel", "");
             // Shops already play their own entrance cue, even with travel animation disabled.
             if (dest.type != "shop") Cue("scratch", .12f);
@@ -515,7 +520,7 @@ namespace LastExit
                 volume.RegisterValueChangedCallback(e => { audioSource.volume = e.newValue; Mix(); PlayerPrefs.SetFloat("LastExit.Volume", e.newValue); }); p.Add(volume);
                 var mute = new Toggle("Mute") { value = audioSource.mute };
                 mute.RegisterValueChangedCallback(e => { audioSource.mute = e.newValue; Mix(); PlayerPrefs.SetInt("LastExit.Mute", e.newValue ? 1 : 0); }); p.Add(mute);
-                var detail = new DropdownField("Placemat drawings", new List<string> { "Light", "Medium", "Packed" }, RouteMap.SavedDetail) { name = "map-detail" };
+                var detail = new DropdownField("Doodle density", new List<string> { "Light", "Medium", "Packed" }, RouteMap.SavedDetail) { name = "map-detail" };
                 detail.RegisterValueChangedCallback(_ =>
                 {
                     PlayerPrefs.SetInt(RouteMap.DetailKey, detail.index);

@@ -1,12 +1,12 @@
 # Placemat and portrait art
 
-The built-in ImageGen tool created the PNG sheets below. The game uses the original transparent files. Each portrait sheet adapts [the original customer artwork](LastExit/Assets/Resources/LastExit/Art/merch-customers.png). The two map sheets are new art inspired by the supplied folklore maps and punk pins.
+The built-in ImageGen tool created the PNG sheets below. The game uses the original transparent files. Each portrait sheet adapts [the original customer artwork](LastExit/Assets/Resources/LastExit/Art/merch-customers.png). The original map sheets below record the earlier folklore and punk pin designs. See [Backseat Zine](MAP_ART.md) for the live map artwork.
 
 The customer sheet adds ten fans. Each genre has eight portrait slots in the same order as before so old saves use the new art. The map prints up to four, nine or sixteen vignettes depending on the setting and available space.
 
 ## Same route at three settings
 
-These screenshots show the same date and route in PlayMode. The default setting is Medium.
+These screenshots show the same date and route in PlayMode. The default setting is Packed. Existing choices are preserved.
 
 [Light](Examples/map-light.png) · [Medium](Examples/map-medium.png) · [Packed](Examples/map-packed.png)
 

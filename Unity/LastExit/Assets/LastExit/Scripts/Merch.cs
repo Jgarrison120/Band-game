@@ -35,17 +35,26 @@ namespace LastExit
     public sealed class MerchShift
     {
         public const int Customers = 5;
-        public const int Patience = 25;
+        public const int Patience = 25, Duration = 60, FacesPerGenre = 5;
+        public enum Expression { Happy, Frustrated, Furious }
+        private static readonly string[] Genres = { "country", "folk", "punk", "emo", "rock" };
+        public float TimeLeft { get; private set; } = Duration;
+        private readonly int[] portraitPool;
+        private readonly float pace;
+        private int lastPortrait = -1;
+        public Expression Mood(Fan fan) => fan.seconds <= Limit / 10f + .0001f ? Expression.Furious :
+            fan.seconds <= Limit / 2f + .0001f ? Expression.Frustrated : Expression.Happy;
         public sealed class Fan
         {
             public int number, portrait;
+            public string Genre => Genres[portrait / FacesPerGenre];
+            public int Column => portrait % FacesPerGenre;
             public int[] order = new int[4];
             public readonly int[] bag = new int[4];
             public bool Trade => Merch.Value(bag) == Merch.Value(order) && !order.SequenceEqual(bag);
             public float seconds;
         }
         public readonly System.Collections.Generic.List<Fan> Line = new System.Collections.Generic.List<Fan>();
-        private readonly System.Collections.Generic.List<Fan> incoming = new System.Collections.Generic.List<Fan>();
         private float arrival;
         public int Arrived { get; private set; }
         public readonly int[] Stock, Table = new int[4];
@@ -56,7 +65,8 @@ namespace LastExit
         public int Tips { get; private set; }
         public int LastSale { get; private set; }
         public int LastTip { get; private set; }
-        public bool Finished => (Line.Count == 0 && incoming.Count == 0) || Stock.Sum() == 0;
+        public bool LastCall => TimeLeft <= 0;
+        public bool Finished => settled || (LastCall && Line.Count == 0) || Stock.Sum() == 0;
         public readonly int Discount, Limit, TipChance;
         private readonly int bonus;
         public int Payout(Fan fan)
@@ -85,33 +95,42 @@ namespace LastExit
             bonus = (tour.mods.Contains("tip") ? 15 : 0) + (tour.vehicle == "pickup" ? 10 : 0);
             extraSpace = tour.vehicle == "van" ? 1 : 0;
 
-            // Allocate actual stock once, so simultaneous orders are initially fulfillable.
-            var remaining = (int[])Stock.Clone();
-            var portraits = Enumerable.Range(0, 15).OrderBy(_ => random.Next()).ToArray();
-            for (int i = 0; i < Customers && remaining.Sum() > 0; i++)
-            {
-                var fan = new Fan { number = i, portrait = portraits[i], seconds = Limit };
-                var kinds = Enumerable.Range(0, Stock.Length).Where(k => remaining[k] > 0).OrderBy(_ => random.Next()).ToArray();
-                int first = kinds[0];
-                fan.order[first]++; remaining[first]--;
-                if (i % 2 == 1 && remaining.Sum() > Customers - i - 1)
-                {
-                    int second = kinds.Length > 1 ? kinds[1] : first;
-                    fan.order[second]++; remaining[second]--;
-                }
-                incoming.Add(fan);
-            }
+            // Use the venue's advertised tastes. Merch Detours belong to the local scene.
+            var genres = Genres.Where(id => Merch.Event(stop) ? id == stop.sceneGenre :
+                stop.likes != null && stop.likes.Contains(id)).ToArray();
+            if (genres.Length == 0) genres = Genres.Contains(stop.sceneGenre) ? new[] { stop.sceneGenre } : Genres;
+            portraitPool = genres.SelectMany(id => Enumerable.Range(Array.IndexOf(Genres, id) * FacesPerGenre,
+                FacesPerGenre)).ToArray();
+            pace = 1.5f - Math.Min(100, Math.Max(0, score)) / 100f;
             Arrive();
             for (int i = 0; i < Stock.Length; i++) Restock(i);
         }
 
         private void Arrive()
         {
-            if (incoming.Count == 0) return;
-            Line.Add(incoming[0]);
-            incoming.RemoveAt(0);
+            // A live order reserves its requested goods. Also protect substitutes already in bags.
+            var remaining = (int[])Stock.Clone();
+            foreach (var other in Line)
+                for (int i = 0; i < remaining.Length; i++)
+                    remaining[i] -= Math.Max(other.order[i], other.bag[i]);
+            var kinds = Enumerable.Range(0, remaining.Length).Where(i => remaining[i] > 0)
+                .OrderBy(_ => random.Next()).ToArray();
+            if (kinds.Length == 0)
+            {
+                // All merchandise is spoken for. A returned item or a sale may free some up.
+                arrival = .5f;
+                return;
+            }
+            var faces = portraitPool.Where(id => !Line.Any(f => f.portrait == id)).ToList();
+            if (faces.Count > 1) faces.Remove(lastPortrait);
+            lastPortrait = faces[random.Next(faces.Count)];
+            var fan = new Fan { number = Arrived, portrait = lastPortrait, seconds = Limit };
+            fan.order[kinds[0]]++;
+            if (Arrived % 2 == 1 && remaining.Sum() > Customers - Line.Count)
+                fan.order[kinds.Length > 1 ? kinds[1] : kinds[0]]++;
+            Line.Add(fan);
             Arrived++;
-            arrival = 1.75f + (float)random.NextDouble() * 1.75f;
+            arrival = pace * (1.75f + (float)random.NextDouble() * 1.5f);
         }
 
         public static bool Matches(int[] stock, int[] order, int[] bag)
@@ -132,9 +151,10 @@ namespace LastExit
 
         public bool Drop(Fan fan, int i)
         {
-            if (!Line.Contains(fan) || Table[i] == 0 || fan.Trade) return false;
+            if (Finished || !Line.Contains(fan) || Table[i] == 0 || fan.Trade) return false;
             if (Merch.Value(fan.bag) + Merch.Goods[i].value > Merch.Value(fan.order))
             {
+                if (LastCall) return false;
                 fan.seconds -= 5;
                 Tick(0);
                 return false;
@@ -147,7 +167,11 @@ namespace LastExit
 
         public bool AcceptTrade(Fan fan)
         {
-            if (!Line.Contains(fan) || !fan.Trade || !Matches(Stock, fan.order, fan.bag)) return false;
+            if (Finished || !Line.Contains(fan) || !fan.Trade || !Matches(Stock, fan.order, fan.bag)) return false;
+            // At last call a substitution must leave enough for every other ticket.
+            if (LastCall)
+                for (int i = 0; i < Stock.Length; i++)
+                    if (Stock[i] - fan.bag[i] < Line.Where(f => f != fan).Sum(f => f.order[i])) return false;
             Sell(fan);
             return true;
         }
@@ -164,24 +188,29 @@ namespace LastExit
 
         public void Tick(float delta)
         {
-            if (settled || Finished || delta < 0) return;
-            // Charge each clock only for time spent at the counter, even across a long frame.
-            foreach (var fan in Line) fan.seconds -= delta;
-            while (incoming.Count > 0 && delta >= arrival)
+            if (LastCall || Finished || delta < 0) return;
+            // Step through arrivals and patience deadlines in order, even after a long frame.
+            delta = Math.Min(delta, TimeLeft);
+            TimeLeft -= delta;
+            do
             {
-                delta -= arrival;
-                Arrive();
-                Line[Line.Count - 1].seconds -= delta;
-            }
-            arrival -= delta;
-            for (int i = Line.Count - 1; i >= 0; i--)
-            {
-                if (Line[i].seconds > 0) continue;
-                Unpack(Line[i]);
-                Line.RemoveAt(i);
-                Lost++;
-            }
-            if (Line.Count == 0) arrival = Math.Min(arrival, .75f);
+                bool room = Line.Count < Customers;
+                float step = room ? Math.Min(arrival, delta) : delta;
+                foreach (var fan in Line) step = Math.Min(step, Math.Max(0, fan.seconds));
+                foreach (var fan in Line) fan.seconds -= step;
+                if (room) arrival -= step;
+                delta -= step;
+                // At the buzzer, freeze the line before any simultaneous arrival or departure.
+                if (delta <= 0 && LastCall) return;
+                for (int i = Line.Count - 1; i >= 0; i--)
+                {
+                    if (Line[i].seconds > 0) continue;
+                    Unpack(Line[i]);
+                    Line.RemoveAt(i);
+                    Lost++;
+                }
+                if (arrival <= 0 && Line.Count < Customers) Arrive();
+            } while (delta > 0);
         }
 
         private void Sell(Fan customer)
@@ -194,15 +223,15 @@ namespace LastExit
             for (int i = 0; i < Stock.Length; i++) Stock[i] -= customer.bag[i];
             Served++;
             Line.Remove(customer);
-            if (customer.Trade) ReconcileOrders();
-            if (Line.Count == 0) arrival = Math.Min(arrival, .75f);
+            if (customer.Trade && !LastCall) ReconcileOrders();
+            if (Line.Count == 0) arrival = Math.Min(arrival, .75f * pace);
         }
 
         private void ReconcileOrders()
         {
             // Honour partially filled bags first. A trade may have consumed a later order.
             var remaining = (int[])Stock.Clone();
-            foreach (var fan in Line.OrderByDescending(f => f.bag.Sum()).Concat(incoming).ToArray())
+            foreach (var fan in Line.OrderByDescending(f => f.bag.Sum()).ToArray())
             {
                 var claim = fan.Trade ? fan.bag : fan.order;
                 if (claim.Where((n, i) => n > remaining[i]).Any())
@@ -211,8 +240,8 @@ namespace LastExit
                     Unpack(fan);
                     if (next < 0)
                     {
-                        if (Line.Remove(fan)) Lost++;
-                        else incoming.Remove(fan);
+                        Line.Remove(fan);
+                        Lost++;
                         continue;
                     }
                     fan.order = claim = new int[4];
@@ -227,7 +256,7 @@ namespace LastExit
             if (settled || stop != tour.nodes[tour.pos] || !Merch.CanOpen(tour, stop)) return false;
             settled = true;
             stop.merchDone = true;
-            Line.Clear(); incoming.Clear();
+            Line.Clear();
             tour.merchRevenue += Revenue;
             tour.cash += Revenue;
             tour.merch = (int[])Stock.Clone();

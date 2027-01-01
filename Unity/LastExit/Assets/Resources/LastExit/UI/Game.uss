@@ -81,7 +81,7 @@ Button.roster-card { width: 31%; height: 105px; padding: 8px; margin: 5px; flex-
 .map-frame { flex-grow: 1; min-height: 130px; margin: 8px 0; background-color: rgb(42, 32, 26); overflow: hidden; }
 .paper-viewport { position: absolute; left: 0; top: 0; bottom: 0; overflow: hidden; }
 .placemat-board { position: absolute; left: 0; top: 0; -unity-background-scale-mode: stretch-to-fill; }
-.paper-roll { position: absolute; top: 7px; bottom: 7px; width: 26px; flex-direction: row; border-radius: 12px; }
+.paper-roll { position: absolute; rotate: 90deg; }
 .paper-print { position: absolute; color: rgb(104, 51, 32); margin: 0; width: 220px; margin-left: -110px; -unity-text-align: middle-center; white-space: normal; }
 .paper-state { width: 32px; margin-left: -16px; font-size: 10px; color: rgba(103, 64, 42, .78); }
 .paper-brand { font-size: 26px; -unity-font-style: bold; letter-spacing: 2px; }
@@ -125,13 +125,13 @@ Button.map-node:hover { background-color: rgb(242, 194, 118); border-color: rgb(
 .map-mode .header, .map-mode .footer { display: none; }
 .map-mode .screen { padding: 0; }
 .map-mode .map-frame { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: 0; min-height: 0; }
-.map-toolbar { position: absolute; left: 26px; right: 26px; top: 15px; height: 76px; padding: 3px 5px 10px; flex-direction: row; align-items: center; background-color: transparent; border-top-width: 2px; border-bottom-width: 2px; border-color: rgba(119, 52, 32, .75); border-radius: 0; }
+.map-toolbar { position: absolute; left: 26px; right: 26px; top: 15px; height: 76px; padding: 3px 5px 10px; flex-direction: row; align-items: center; background-color: transparent; opacity: .88; border-top-width: 1px; border-bottom-width: 0; border-color: rgba(119, 52, 32, .75); border-radius: 0; }
 .map-toolbar Label { margin: 0; padding: 0; }
-.map-print-rule { position: absolute; left: 0; right: 0; bottom: 3px; height: 1px; background-color: rgba(119, 52, 32, .58); }
+.map-print-rule { position: absolute; left: 0; right: 0; bottom: 11px; height: 1px; background-color: rgba(119, 52, 32, .45); }
 .dinner-logo { width: 134px; height: 58px; margin-right: 18px; flex-shrink: 0; }
 .map-location { flex-grow: 1; flex-shrink: 1; min-width: 120px; }
 .map-print-caption { font-size: 9px; letter-spacing: 1.5px; -unity-font-style: bold; color: rgb(133, 64, 41); white-space: nowrap; }
-.map-country-title { font-size: 20px; letter-spacing: 1px; -unity-font-style: bold; color: rgb(105, 43, 29); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-country-title { font-size: 23px; letter-spacing: 2px; -unity-font-style: bold; color: rgb(137, 46, 31); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .map-progress { font-size: 11px; color: rgb(104, 67, 42); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 .map-funds { flex-direction: row; margin: 0 14px; flex-shrink: 0; }
 .map-tally { min-width: 48px; padding: 0 8px; align-items: center; border-left-width: 1px; border-left-color: rgba(119, 52, 32, .42); }
@@ -142,18 +142,29 @@ Button.map-node:hover { background-color: rgb(242, 194, 118); border-color: rgb(
 .map-print-links > Button:hover, .map-print-links > Button:focus { background-color: rgba(140, 56, 31, .12); color: rgb(78, 30, 20); border-color: rgb(104, 39, 24); }
 .map-print-links > Button:active { background-color: rgba(140, 56, 31, .22); }
 .map-print-links > Button.primary { border-width: 2px; border-color: rgb(113, 47, 30); }
-.map-instruction { position: absolute; bottom: 14px; left: 50%; width: 530px; margin-left: -265px; padding: 5px 0; font-size: 12px; -unity-font-style: italic; -unity-text-align: middle-center; color: rgb(104, 60, 37); background-color: transparent; border-top-width: 1px; border-top-color: rgba(119, 52, 32, .45); }
-.map-print { position: absolute; opacity: .91; }
-Button.map-stop { position: absolute; width: 40px; height: 40px; min-width: 0; min-height: 0; margin: -20px 0 0 -20px; padding: 0; border-width: 0; border-radius: 22px; background-color: rgba(54, 28, 18, .55); }
+.map-instruction { position: absolute; bottom: 6.3%; left: 50%; width: 530px; margin-left: -265px; padding: 5px 0; font-size: 12px; -unity-font-style: italic; -unity-text-align: middle-center; color: rgb(104, 60, 37); background-color: transparent; border-top-width: 1px; border-top-color: rgba(119, 52, 32, .45); }
+.map-print, .map-engraving { position: absolute; }
+.map-print { opacity: .94; }
+.map-engraving { opacity: .65; }
+Button.map-stop {
+    position: absolute; width: 46px; height: 46px; min-width: 0; min-height: 0; margin: -23px 0 0 -23px;
+    padding: 0; border-width: 0; border-radius: 50%; background-color: rgba(65, 33, 12, .56);
+}
 Button.map-stop:disabled { opacity: 1; }
-.pin-face { position: absolute; top: -2px; left: -1px; width: 100%; height: 100%; }
-Button.map-stop.next-stop { width: 54px; height: 54px; margin: -27px 0 0 -27px; background-color: rgb(25, 110, 106); border-color: rgb(45, 255, 219); border-width: 4px; border-radius: 28px; }
-Button.map-stop.next-stop:hover, Button.map-stop.next-stop:focus { border-color: white; scale: 1.08 1.08; }
-Button.map-stop.visited-stop .pin-face { opacity: .67; }
-Button.map-stop.current-stop { width: 46px; height: 46px; margin: -23px 0 0 -23px; border-width: 2px; border-color: rgb(250, 237, 208); }
-Button.map-stop.current-stop .pin-face { opacity: 1; }
-Button.map-stop.locked-stop { border-color: rgb(229, 67, 44); }
-.stop-number { position: absolute; right: -8px; top: -10px; width: 21px; height: 17px; border-radius: 8px; border-width: 1px; border-color: rgb(114, 77, 46); background-color: rgb(252, 237, 205); color: rgb(86, 51, 31); font-size: 10px; -unity-font-style: bold; -unity-text-align: middle-center; }
+.pin-face { position: absolute; top: -3px; left: -1px; width: 100%; height: 100%; }
+Button.map-stop.next-stop { width: 50px; height: 50px; margin: -25px 0 0 -25px; }
+Button.map-stop.next-stop:hover, Button.map-stop.next-stop:focus {
+    scale: 1.12 1.12; background-color: rgb(37, 36, 87);
+}
+Button.map-stop.current-stop { margin: -23px 0 0 -23px; }
+.vehicle-pin { position: absolute; width: 76px; height: 76px; }
+.vehicle-pin .pin-face { width: 60px; height: 60px; left: 8px; top: 8px; }
+.finish-tag {
+    position: absolute; top: -19px; left: -5px; width: 56px; height: 16px; rotate: -5deg;
+    background-color: rgb(140, 39, 31); color: rgb(255, 236, 199);
+    font-size: 10px; letter-spacing: 1px; -unity-font-style: bold; -unity-text-align: middle-center;
+}
+Button.map-stop.locked-stop .finish-tag { background-color: rgb(54, 40, 33); }
 .map-stop-card { position: absolute; width: 310px; padding: 16px; border-width: 2px; border-color: rgb(122, 71, 42); border-radius: 5px; background-color: rgb(255, 244, 218); color: rgb(63, 40, 29); }
 .stop-card-title { font-size: 22px; -unity-font-style: bold; margin-bottom: 6px; }
 .stop-card-kind { font-size: 11px; letter-spacing: 1px; color: rgb(123, 73, 42); margin-bottom: 10px; }

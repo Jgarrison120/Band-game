@@ -319,7 +319,7 @@ public sealed class TourTests
         var tour = Fresh(); var coordinates = tour.nodes.Select(n => new Vector2(n.x, n.y)).ToArray();
         var next = new System.Collections.Generic.HashSet<int>(tour.nodes[0].links);
         int cost = rules.TravelCost(tour, tour.nodes[tour.nodes[0].links[0]]).cost;
-        var positions = TourMapLayout.SpaceStops(tour.nodes, _ => new Vector2(500, 350), new Rect(40, 100, 1100, 530), 0, next);
+        var positions = TourMapLayout.SpaceStops(tour.nodes, _ => new Vector2(500, 350), new Rect(40, 100, 1100, 530));
         foreach (var p in positions.Values) Assert.That(new Rect(40, 100, 1100, 530).Contains(p), Is.True);
         var ids = next.ToArray();
         if (ids.Length > 1) Assert.That(Vector2.Distance(positions[ids[0]], positions[ids[1]]), Is.GreaterThan(50));
@@ -663,6 +663,8 @@ public sealed class TourTests
         var gaps = new System.Collections.Generic.HashSet<float>();
         for (int seed = 0; seed < 40; seed++)
         {
+            var scene = data.genres[seed % data.genres.Length].id;
+            tour.nodes[tour.pos].sceneGenre = scene;
             var shift = new MerchShift(tour, seed);
             shift.Tick(1.5f);
             Assert.That(shift.Line.Count, Is.EqualTo(1));
@@ -670,11 +672,14 @@ public sealed class TourTests
             Assert.That(shift.Line.Count, Is.EqualTo(2));
             gaps.Add(shift.Line[1].seconds - shift.Line[0].seconds);
             shift.Tick(11);
+            Assert.That(shift.Line.All(f => f.Genre == scene));
             foreach (var fan in shift.Line) faces.Add(fan.portrait);
             shift.Tick(60);
-            Assert.That(shift.Finished && shift.Lost == 5);
+            Assert.That(shift.LastCall && shift.Lost > 5);
+            Assert.That(shift.Finished, Is.False);
+            Assert.That(shift.Line, Is.Not.Empty);
         }
-        Assert.That(faces.Count, Is.EqualTo(15));
+        Assert.That(faces.Count, Is.EqualTo(25));
         Assert.That(gaps.Count, Is.GreaterThan(5));
         var fast = new MerchShift(tour, 12);
         var buyer = fast.Line.Single();
@@ -686,26 +691,137 @@ public sealed class TourTests
         Assert.That(fast.Line.Count, Is.EqualTo(1));
     }
 
+    [Test] public void StrongerSetsBringMoreFansFromTheVenueThroughoutTheMinute()
+    {
+        var tour = Fresh();
+        tour.pos = tour.nodes.First(n => n.type == "show").id;
+        tour.phase = "result";
+        tour.merch = new[] { 100, 100, 100, 100 };
+        int Buyers(int score)
+        {
+            tour.recap = new ShowRecap { notes = 100, hits = score, crowd = score, pay = 100 };
+            var shift = new MerchShift(tour, 999);
+            Assert.That(shift.TimeLeft, Is.EqualTo(60));
+            for (int t = 0; t < 240; t++)
+            {
+                Assert.That(shift.Line.Count, Is.LessThanOrEqualTo(5));
+                if (shift.Line.Count > 0)
+                {
+                    var fan = shift.Line[0];
+                    Assert.That(tour.nodes[tour.pos].likes, Does.Contain(fan.Genre));
+                    for (int i = 0; i < fan.order.Length; i++)
+                        for (int n = 0; n < fan.order[i]; n++)
+                        {
+                            if (shift.Table[i] == 0) Assert.That(shift.Restock(i));
+                            Assert.That(shift.Drop(fan, i));
+                        }
+                }
+                shift.Tick(.25f);
+            }
+            Assert.That(shift.TimeLeft, Is.Zero);
+            Assert.That(shift.LastCall);
+            Assert.That(shift.Finished, Is.EqualTo(shift.Line.Count == 0));
+            Assert.That(shift.Served, Is.GreaterThan(5));
+            return shift.Arrived;
+        }
+        int weak = Buyers(0), average = Buyers(50), strong = Buyers(100);
+        Assert.That(weak, Is.LessThan(average));
+        Assert.That(average, Is.LessThan(strong));
+    }
+
+    [Test] public void LastCallFreezesIndividualPatienceAndKeepsPartialBags()
+    {
+        var tour = Fresh();
+        tour.pos = tour.nodes.First(n => n.type == "show").id;
+        tour.phase = "result";
+        tour.mods.Add("line");
+        tour.recap = new ShowRecap { notes = 5, hits = 5, crowd = 100, pay = 100 };
+        var shift = new MerchShift(tour, 12);
+        var fan = shift.Line.Single();
+        Assert.That(shift.Mood(fan), Is.EqualTo(MerchShift.Expression.Happy));
+        fan.seconds = shift.Limit * .5f;
+        Assert.That(shift.Mood(fan), Is.EqualTo(MerchShift.Expression.Frustrated));
+        fan.seconds = shift.Limit * .1f;
+        Assert.That(shift.Mood(fan), Is.EqualTo(MerchShift.Expression.Furious));
+        shift.Tick(59);
+        fan = shift.Line.Last();
+        fan.order = new[] { 2, 0, 0, 0 };
+        Assert.That(shift.Drop(fan, 0));
+        fan.seconds = 1;
+        shift.Tick(1);
+        Assert.That(shift.LastCall);
+        Assert.That(shift.Finished, Is.False);
+        Assert.That(fan.bag[0], Is.EqualTo(1));
+        var waiting = shift.Line.ToArray();
+        int arrived = shift.Arrived, lost = shift.Lost;
+        var patience = waiting.Select(f => f.seconds).ToArray();
+        Assert.That(shift.Drop(fan, 2), Is.False);
+        shift.Tick(600);
+        Assert.That(shift.Line, Is.EqualTo(waiting));
+        Assert.That(shift.Line.Select(f => f.seconds), Is.EqualTo(patience));
+        Assert.That(shift.Drop(fan, 0));
+        foreach (var buyer in waiting.Where(f => f != fan))
+        {
+            Assert.That(shift.Finished, Is.False);
+            for (int i = 0; i < buyer.order.Length; i++)
+                for (int n = 0; n < buyer.order[i]; n++)
+                {
+                    if (shift.Table[i] == 0) Assert.That(shift.Restock(i));
+                    Assert.That(shift.Drop(buyer, i));
+                }
+            shift.Tick(120);
+        }
+        Assert.That(shift.Arrived, Is.EqualTo(arrived));
+        Assert.That(shift.Lost, Is.EqualTo(lost));
+        Assert.That(shift.Finished);
+        Assert.That(shift.Served, Is.EqualTo(waiting.Length));
+        Assert.That(shift.Line, Is.Empty);
+        int cash = tour.cash;
+        Assert.That(shift.Settle(tour));
+        Assert.That(shift.Settle(tour), Is.False);
+        Assert.That(tour.cash, Is.EqualTo(cash + shift.Revenue));
+    }
+
+    [Test] public void LastCallProtectsTheLastTicketFromSwaps()
+    {
+        var tour = Fresh();
+        tour.pos = tour.nodes.First(n => n.type == "show").id;
+        tour.phase = "result";
+        tour.recap = new ShowRecap { notes = 5, hits = 5, crowd = 100, pay = 100 };
+        tour.merch = new[] { 1, 3, 0, 0 };
+        var shift = new MerchShift(tour, 77);
+        shift.Tick(60);
+        var record = shift.Line.Single(f => f.order[0] == 1);
+        for (int i = 0; i < 3; i++) Assert.That(shift.Drop(record, 1));
+        Assert.That(shift.AcceptTrade(record), Is.False);
+        shift.Unpack(record);
+        Assert.That(shift.Drop(record, 0));
+        foreach (var buyer in shift.Line.ToArray()) Assert.That(shift.Drop(buyer, 1));
+        Assert.That(shift.Finished);
+        Assert.That(shift.Served, Is.EqualTo(4));
+    }
+
     [Test] public void FiveFansKeepSeparateClocksAndShowQualityAffectsTheTill()
     {
         var tour = Fresh();
         tour.pos = tour.nodes.First(n => n.type == "show").id;
         tour.phase = "result";
         tour.recap = new ShowRecap { notes = 40, hits = 0, crowd = 0, pay = -30 };
+        tour.mods.Add("line");
         var bad = new MerchShift(tour, 10);
         Assert.That(bad.Line.Count, Is.EqualTo(1));
         var first = bad.Line.Single();
-        bad.Tick(14);
+        bad.Tick(20);
         Assert.That(bad.Line.Count, Is.EqualTo(5));
         Assert.That(bad.Line.Select(f => f.portrait).Distinct().Count(), Is.EqualTo(5));
-        Assert.That(first.seconds, Is.EqualTo(bad.Limit - 14));
+        Assert.That(first.seconds, Is.EqualTo(bad.Limit - 20).Within(.001));
         Assert.That(bad.Line[1].seconds, Is.GreaterThan(first.seconds));
         var third = bad.Line[2];
         third.order = new[] { 0, 1, 0, 0 };
         float seconds = third.seconds;
         Assert.That(bad.Drop(third, 2), Is.False);
         Assert.That(third.seconds, Is.EqualTo(seconds - 5));
-        Assert.That(first.seconds, Is.EqualTo(bad.Limit - 14));
+        Assert.That(first.seconds, Is.EqualTo(bad.Limit - 20).Within(.001));
         bad.Tick(first.seconds);
         Assert.That(bad.Line.Contains(first), Is.False);
         Assert.That(bad.Line, Is.Not.Empty);

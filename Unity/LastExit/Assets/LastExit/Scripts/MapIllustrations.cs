@@ -7,52 +7,56 @@ namespace LastExit
     public sealed partial class RouteMap
     {
         public const string DetailKey = "LastExit.MapArt";
-        public static int SavedDetail => Mathf.Clamp(PlayerPrefs.GetInt(DetailKey, 1), 0, 2);
+        public static int SavedDetail => Mathf.Clamp(PlayerPrefs.GetInt(DetailKey, 2), 0, 2);
         private int detail = SavedDetail;
         private readonly List<Image> prints = new List<Image>();
-        // Preferred centers in the usable area of each placemat. Add smaller vignettes last.
+        // Percentage anchors on each country. The sepia plate stays put at every density.
         private static readonly (int icon, int x, int y, int size)[] US = {
-            (0, 13, 14, 101), (4, 66, 90, 111), (2, 79, 47, 94), (5, 16, 45, 91),
-            (1, 63, 17, 95), (10, 91, 63, 101), (9, 44, 77, 84), (12, 28, 26, 89),
-            (3, 30, 68, 72), (14, 92, 17, 75), (13, 48, 39, 77), (6, 21, 63, 79),
-            (7, 40, 11, 72), (8, 73, 69, 71), (11, 8, 30, 75), (15, 53, 88, 89)
+            (0, 24, 28, 120), (5, 43, 26, 85), (1, 90, 36, 74), (3, 65, 35, 82),
+            (4, 7, 53, 92), (2, 21, 70, 91), (6, 45, 43, 72), (7, 42, 76, 70),
+            (8, 91, 76, 99), (9, 57, 88, 108), (10, 94, 91, 83), (11, 93, 58, 95)
         };
         private static readonly (int icon, int x, int y, int size)[] CA = {
-            (0, 10, 52, 103), (4, 91, 65, 114), (1, 52, 63, 100), (7, 27, 22, 96),
-            (10, 70, 20, 107), (12, 18, 64, 94), (11, 75, 59, 86), (5, 47, 20, 94),
-            (14, 95, 45, 81), (13, 34, 68, 85), (2, 42, 43, 82), (3, 18, 35, 74),
-            (15, 27, 90, 92), (8, 60, 38, 78), (6, 8, 24, 67), (9, 84, 35, 77)
+            (0, 14, 52, 114), (12, 23, 41, 95), (13, 63, 84, 94), (15, 77, 64, 98),
+            (14, 92, 63, 80), (6, 35, 69, 88), (0, 12, 74, 85), (8, 73, 29, 88),
+            (9, 91, 85, 108), (10, 88, 26, 105), (11, 57, 52, 101)
+        };
+        private static readonly (int icon, int x, int y, int size)[] Doodles = {
+            (0, 6, 6, 106), (2, 29, 95, 110), (3, 80, 95, 105), (8, 86, 5, 73),
+            (1, 27, 4, 94), (4, 9, 83, 109), (5, 68, 95, 93), (6, 60, 4, 78),
+            (12, 97, 3, 75), (7, 39, 91, 83), (10, 49, 4, 77), (13, 2, 45, 64),
+            (14, 17, 8, 66), (9, 92, 39, 90), (11, 74, 2, 79), (15, 17, 84, 78)
         };
 
-        // Bounds in the 1254px source sheet. The cutouts overhang the grid by varying amounts.
-        private static Rect PrintUv(int icon)
-        {
-            var (left, top, right, bottom) = icon switch
-            {
-                0 => (12, 0, 314, 313), 1 => (318, 35, 620, 306),
-                2 => (629, 12, 960, 312), 3 => (968, 0, 1208, 313),
-                4 => (0, 321, 319, 617), 5 => (343, 318, 623, 617),
-                6 => (627, 326, 939, 612), 7 => (946, 318, 1254, 618),
-                8 => (0, 627, 319, 939), 9 => (325, 624, 604, 939),
-                10 => (617, 626, 937, 937), 11 => (958, 622, 1240, 939),
-                12 => (0, 942, 312, 1254), 13 => (320, 956, 621, 1254),
-                14 => (628, 942, 939, 1254), _ => (945, 947, 1254, 1254)
-            };
-            return Rect.MinMaxRect(left / 1254f, 1 - bottom / 1254f, right / 1254f, 1 - top / 1254f);
-        }
-
-        private readonly List<Rect> printBounds = new List<Rect>();
+        private (int icon, int x, int y, int size)[] Landmarks => country.id == "US" ? US : CA;
 
         private void CreateIllustrations()
         {
-            var atlas = Resources.Load<Texture2D>("LastExit/Art/map-legends");
-            foreach (var entry in country.id == "US" ? US : CA)
+            void Stamp(Texture2D sheet, int icon, string kind)
             {
-                var stamp = new Image { image = atlas, pickingMode = PickingMode.Ignore, uv = PrintUv(entry.icon) };
-                stamp.AddToClassList("map-print");
-                Insert(0, stamp);
+                var stamp = new Image {
+                    image = sheet, pickingMode = PickingMode.Ignore,
+                    uv = new Rect(icon % 4 * .25f + .003f, .75f - icon / 4 * .25f + .003f, .244f, .244f)
+                };
+                stamp.AddToClassList(kind);
+                if (kind == "map-print")
+                {
+                    // The pen layer is overprinted to keep it darker than the aged plate.
+                    var ink = new Image { image = sheet, uv = stamp.uv, pickingMode = PickingMode.Ignore };
+                    ink.StretchToParentSize();
+                    ink.style.opacity = .75f;
+                    stamp.Add(ink);
+                }
+                Insert(prints.Count, stamp);
                 prints.Add(stamp);
             }
+            var sepia = Resources.Load<Texture2D>("LastExit/Art/placemat-engravings");
+            foreach (var item in Landmarks) Stamp(sepia, item.icon, "map-engraving");
+            var pen = Resources.Load<Texture2D>("LastExit/Art/placemat-ballpoint");
+            // Preserve the thin hatching when the sheet is reduced to a small drawing.
+            sepia.mipMapBias = -.65f;
+            pen.mipMapBias = -.65f;
+            foreach (var item in Doodles) Stamp(pen, item.icon, "map-print");
         }
 
         public void SetDetail(int level)
@@ -65,11 +69,17 @@ namespace LastExit
         private void PlaceIllustrations()
         {
             if (!(contentRect.width > 100 && contentRect.height > 260)) return;
-            var area = new Rect(42, 103, contentRect.width - 84, contentRect.height - (run == null ? 218 : 163));
+            var area = new Rect(25, 97, contentRect.width - 50, contentRect.height - (run == null ? 210 : 146));
             float scale = Mathf.Min(area.width / 1196, area.height / 557);
-            var art = country.id == "US" ? US : CA;
-            printBounds.Clear();
+
             var used = new List<Rect>();
+            if (run != null)
+                used.Add(new Rect(contentRect.center.x - 260, contentRect.height * .937f - 29, 520, 32));
+            if (country.id == "US")
+            {
+                float insetScale = Mathf.Clamp(contentRect.height / 720, .5f, 1.2f);
+                used.Add(new Rect(35, area.yMax - 78 * insetScale, 245 * insetScale, 78 * insetScale));
+            }
             foreach (var pair in anchors)
             {
                 var center = LabelPosition(pair.Value, anchorRegions[pair.Key]);
@@ -105,21 +115,20 @@ namespace LastExit
             {
                 var style = prints[i].style;
                 style.display = DisplayStyle.None;
-                if (i >= (detail == 0 ? 4 : detail == 1 ? 9 : 16)) continue;
-                var entry = art[i];
+                int sketch = i - Landmarks.Length;
+                if (sketch >= (detail == 0 ? 4 : detail == 1 ? 9 : Doodles.Length)) continue;
+                var entry = sketch < 0 ? Landmarks[i] : Doodles[sketch];
                 Vector2 anchor = area.position + Vector2.Scale(area.size, new Vector2(entry.x, entry.y)) * .01f;
                 // Search outwards from each preferred region. Leave a drawing out if it won't fit.
                 for (int step = 0; step < 100; step++)
                 {
-                    float size = entry.size * scale * (step < 60 ? 1 : .75f);
+                    float size = entry.size * scale * (step < 29 ? 1 : step < 65 ? .80f : .64f);
                     float angle = step * 2.4f;
-                    Vector2 center = anchor + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (Mathf.Sqrt(step) * 18 * scale);
+                    Vector2 center = anchor + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (Mathf.Sqrt(step % 30) * 18 * scale);
                     center.x = Mathf.Clamp(center.x, area.xMin + size / 2, area.xMax - size / 2);
                     center.y = Mathf.Clamp(center.y, area.yMin + size / 2, area.yMax - size / 2);
                     if (!Clear(center, size * .48f)) continue;
-                    var bounds = new Rect(center.x - size / 2, center.y - size / 2, size, size);
-                    printBounds.Add(bounds);
-                    used.Add(bounds);
+                    used.Add(new Rect(center.x - size / 2, center.y - size / 2, size, size));
                     style.left = center.x - size / 2;
                     style.top = center.y - size / 2;
                     style.width = style.height = size;
