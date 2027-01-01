@@ -11,7 +11,7 @@ namespace LastExit
         private Image customer;
         private Texture2D happyFans, upsetFans;
         private Label timerText, till, feedback, ticket;
-        private int pointer, movingItem, firstFan;
+        private int pointer, movingItem, firstFan, currentFan;
         private float walk;
         private bool started;
         private readonly VisualElement[] piles = new VisualElement[4];
@@ -39,7 +39,7 @@ namespace LastExit
         private void MerchInventory(VisualElement panel)
         {
             panel.Add(Text("Merch stock", "section-title"));
-            panel.Add(Text("Pick up packs at The Press or mystery stops. Sell before shows and at table events.", "muted"));
+            panel.Add(Text("Buy singles or tens at The Press, or find merch at mystery stops. Sell before shows and at table events.", "muted"));
             for (int i = 0; i < Merch.Goods.Length; i++)
             {
                 var item = Merch.Goods[i];
@@ -138,8 +138,7 @@ namespace LastExit
         {
             shift.Next();
             int ordinal = shift.Served + shift.Lost;
-            int portrait = (firstFan + ordinal) % 4;
-            customer.uv = MerchUv("customers", portrait);
+            currentFan = (firstFan + ordinal) % 4;
             ticket.text = Merch.List(shift.Order) + "   /   $" + Merch.Value(shift.Order);
             walk = motion ? .68f : 0;
             customer.style.translate = new Translate(Length.Percent(motion ? -230 : 0), 0);
@@ -154,12 +153,15 @@ namespace LastExit
             feedback.text = message;
             feedback.EnableInClassList("angry", angry);
             customer.image = angry ? upsetFans : happyFans;
+            // Changing the texture can reset Image.uv. Both sheets share one portrait index per order.
+            customer.uv = MerchUv("customers", currentFan);
         }
 
         private void RefreshStock()
         {
             bagCard.Clear();
-            bagCard.Add(Text("IN THE BAG    /    $" + Merch.Value(shift.Bag), "bag-heading"));
+            bagCard.Add(Text(shift.Trade ? $"BAG ${Merch.Value(shift.Bag)}   /   OFFER ${shift.Payout}" :
+                "IN THE BAG    /    $" + Merch.Value(shift.Bag), "bag-heading"));
             bool empty = shift.Bag.Sum() == 0;
             if (empty) bagCard.Add(Text("Drag items into the bag", "bag-hint"));
             for (int i = 0; i < Merch.Goods.Length; i++)
@@ -195,7 +197,9 @@ namespace LastExit
             bool wrong = shift.Waiting && shift.WrongItem;
             bagCard.EnableInClassList("wrong-item", wrong);
             if (wrong)
-                SetFeedback("“Hey, that’s not what I ordered!”   Click a line in the bag to take one out.", true);
+                SetFeedback("Wrong items! Match the total for a discounted trade, or click a line to remove one.", true);
+            else if (shift.Trade)
+                SetFeedback("Equal-value trade! Fan offers $" + shift.Payout + " after discount. Drag the bag to accept.");
             else if (!empty)
                 SetFeedback(shift.Correct ? "Order ready! Drag the bag to the customer." :
                     shift.HasShortage ? "Sold out! Match the requested price with other items." :
@@ -305,7 +309,7 @@ namespace LastExit
         {
             CancelDrag(); RefreshStock();
             walk = .95f;
-            ticket.text = served ? "Thanks!   +$" + Merch.Value(shift.Order) : "Forget it. I'm leaving!";
+            ticket.text = served ? "Thanks!   +$" + shift.LastSale : "Forget it. I'm leaving!";
             timerText.text = served ? "Order complete" : "Time ran out";
             timerFill.style.width = Length.Percent(0);
             till.text = $"{shift.Served} served   ·   " + "$" + shift.Revenue + " sold";
@@ -320,7 +324,7 @@ namespace LastExit
             {
                 p.Add(Text("Open a box to put its items on the table. Click again to restock when the stack runs low."));
                 p.Add(Text("Drag each item into the bag. Click a line above the bag to remove one item. Drag the bag to the fan to sell."));
-                p.Add(Text("Use requested items first. If a record is sold out, three $5 stickers cover its $15 price. Match the exact total."));
+                p.Add(Text("Exact orders pay full price. Equal-value swaps like three $5 stickers for a $15 record get a 10% discount rounded to whole dollars."));
                 p.Add(Text("A wrong handoff costs 5 seconds. At zero the fan leaves and the goods go back into stock."));
                 p.Add(Button("Resume", ClosePopup, true));
                 p.Add(Button("Settings", Settings));

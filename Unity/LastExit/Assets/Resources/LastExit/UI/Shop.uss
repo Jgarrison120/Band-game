@@ -26,6 +26,7 @@
 .shop-press .shop-item { border-bottom-width: 1px; border-color: rgba(47, 32, 18, .45); }
 .shop-press .press-sample { width: 14%; height: 85%; margin-right: 12px; flex-shrink: 0; }
 .shop-press .press-note { font-size: 14px; margin-top: 9px; -unity-font-style: italic; }
+.shop-press .shop-tag Button { margin-left: 6px; }
 .shop-page Label { margin: 0; padding: 0; }
 .shop-header, .shop-footer, .shop-item, .shop-tag, .record-divider, .mart-strip {
     flex-direction: row; align-items: center;

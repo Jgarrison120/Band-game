@@ -90,8 +90,103 @@ public sealed class TourTests
         var tour = Fresh(); tour.pos = tour.nodes.First(n => n.type == "show").id; tour.phase = "stop";
         var player = tour.crew[0]; player.stamina = 0;
         Assert.That(rules.Settle(tour, 0, 0, 40, tour.tracks[0]));
+        Assert.That(tour.recap.kind, Is.EqualTo("leave"));
+        var paid = JsonUtility.FromJson<Tour>(JsonUtility.ToJson(tour));
+        Assert.That(rules.RespondToShow(paid, "stay"));
+        Assert.That(paid.cash, Is.EqualTo(tour.cash - 40)); Assert.That(paid.crew.Count, Is.EqualTo(2));
+        Assert.That(rules.CloseRecap(tour), Is.False);
+        Assert.That(rules.RespondToShow(tour, "goodbye"));
         Assert.That(tour.crew.Count, Is.EqualTo(1)); Assert.That(tour.crew[0], Is.SameAs(player));
     }
+    private Tour SuccessfulShow(string kind)
+    {
+        var source = Fresh();
+        source.pos = source.nodes.First(n => n.type == "show").id;
+        source.phase = "stop"; source.crew[1].role = "Drums";
+        for (int seed = 0; seed < 100; seed++)
+        {
+            var tour = JsonUtility.FromJson<Tour>(JsonUtility.ToJson(source));
+            Assert.That(new TourRules(data, seed).Settle(tour, 98, 39, 40, tour.tracks[0]));
+            if (tour.recap.kind == kind)
+            {
+                var saved = JsonUtility.FromJson<Tour>(JsonUtility.ToJson(tour));
+                Checkpoint.UpgradeMembers(saved);
+                Assert.That(saved.recap.review, Is.EqualTo(tour.recap.review));
+                Assert.That(saved.recap.kind, Is.EqualTo(kind));
+                Assert.That(saved.resultTitle, Is.EqualTo("One more song!"));
+                return saved;
+            }
+        }
+        throw new AssertionException("No event of kind " + kind);
+    }
+
+    [TestCase("rest", 2, 0)]
+    [TestCase("clinic", 1, 35)]
+    public void InjuriesSkipOnlySubsequentSetsAndRestoreDrumLane(string choice, int duration, int cost)
+    {
+        var tour = SuccessfulShow("fight");
+        int cash = tour.cash;
+        var member = tour.crew[1];
+        Assert.That(rules.RespondToShow(tour, choice));
+        Assert.That(rules.RespondToShow(tour, choice), Is.False);
+        Assert.That(tour.cash, Is.EqualTo(cash - cost));
+        Assert.That(member.injuredShows, Is.EqualTo(duration));
+        Assert.That(rules.CloseRecap(tour));
+        Assert.That(rules.Chemistry(tour).name, Is.EqualTo("No lineup bonus"));
+        for (int i = duration; i > 0; i--)
+        {
+            tour.phase = "warmup";
+            var session = new RhythmSession(rules, tour, rules.Selected(tour), false);
+            Assert.That(session.Band, Has.Length.EqualTo(1));
+            Assert.That(session.Notes.All(n => n.lane == 0));
+            Assert.That(member.injuredShows, Is.EqualTo(i));
+            Assert.That(rules.Settle(tour, 78, 31, 40, tour.tracks[0]));
+            Assert.That(member.injuredShows, Is.EqualTo(i - 1));
+            Assert.That(tour.recap.Pending, Is.False);
+            Assert.That(rules.CloseRecap(tour));
+        }
+        var healed = new RhythmSession(rules, tour, rules.Selected(tour), false);
+        Assert.That(healed.Band, Has.Length.EqualTo(2));
+        Assert.That(healed.KeyLabel(1), Is.EqualTo("SPACE"));
+    }
+
+    [Test] public void InterviewIsOptionalAndRewardsOnlyOnce()
+    {
+        var tour = SuccessfulShow("press");
+        int fans = tour.fans, energy = tour.crew[0].stamina;
+        Assert.That(rules.RespondToShow(tour, "interview"));
+        Assert.That(tour.fans, Is.EqualTo(fans + 25));
+        Assert.That(tour.crew[0].stamina, Is.EqualTo(energy - 1));
+        var saved = JsonUtility.FromJson<Tour>(JsonUtility.ToJson(tour));
+        Checkpoint.UpgradeMembers(saved);
+        Assert.That(rules.RespondToShow(saved, "interview"), Is.False);
+        Assert.That(rules.CloseRecap(saved)); Assert.That(saved.phase, Is.EqualTo("map"));
+        Assert.That(saved.fans, Is.EqualTo(fans + 25));
+    }
+
+    [Test] public void BackstageRecruitRespectsCapacityAndGrantsSong()
+    {
+        var tour = SuccessfulShow("recruit"); tour.capacity = tour.crew.Count;
+        int cash = tour.cash;
+        var guest = rules.Candidate(tour);
+        var song = rules.MemberSong(tour, guest);
+        Assert.That(rules.RespondToShow(tour, "invite"));
+        Assert.That(tour.capacity, Is.EqualTo(3)); Assert.That(tour.cash, Is.EqualTo(cash - 45));
+        Assert.That(tour.crew.Last(), Is.SameAs(guest));
+        Assert.That(tour.tracks, Does.Contain(song.id));
+        Assert.That(rules.RespondToShow(tour, "invite"), Is.False);
+    }
+
+    [TestCase(false)] [TestCase(true)] public void FinaleRecapPreservesTourOutcome(bool passed)
+    {
+        var tour = Fresh(); tour.pos = tour.nodes.Last().id; tour.phase = "stop";
+        Assert.That(rules.Settle(tour, passed ? 100 : 0, 40, 40, tour.tracks[0]));
+        Assert.That(tour.recap.bonus, Is.EqualTo(passed ? rules.Terms(tour).reward : 0));
+        Assert.That(tour.recap.Pending, Is.False);
+        Assert.That(rules.CloseRecap(tour));
+        Assert.That(tour.phase, Is.EqualTo(passed ? "encore" : "lost"));
+    }
+
     [Test] public void OlderCheckpointsGainPersonalInstrumentsAndAnExistingFounder()
     {
         var tour = Fresh(); tour.crew[0].isPlayer = false; tour.crew[0].items = null; tour.crew[0].home = 3;
@@ -224,14 +319,29 @@ public sealed class TourTests
         Assert.That(tour.nodes.Select(n => new Vector2(n.x, n.y)), Is.EqualTo(coordinates));
         Assert.That(rules.TravelCost(tour, tour.nodes[tour.nodes[0].links[0]]).cost, Is.EqualTo(cost));
     }
-    [Test] public void MerchOnlySubstitutesAtExactValueWhenOutOfStock()
+    [Test] public void MerchAcceptsAnyAvailableEqualValueBag()
     {
         int[] record = { 1, 0, 0, 0 }, stickers = { 0, 3, 0, 0 };
         Assert.That(MerchShift.Matches(stickers, record, stickers));
-        Assert.That(MerchShift.Matches(new[] { 1, 3, 0, 0 }, record, stickers), Is.False);
+        Assert.That(MerchShift.Matches(new[] { 1, 3, 0, 0 }, record, stickers));
+        Assert.That(MerchShift.Matches(new[] { 1, 2, 0, 0 }, record, stickers), Is.False);
         Assert.That(MerchShift.Matches(stickers, record, new[] { 0, 2, 0, 0 }), Is.False);
-        Assert.That(MerchShift.Matches(new[] { 0, 5, 0, 1 }, new[] { 1, 0, 0, 1 }, new[] { 0, 5, 0, 0 }), Is.False);
+        Assert.That(MerchShift.Matches(new[] { 0, 5, 0, 1 }, new[] { 1, 0, 0, 1 }, new[] { 0, 5, 0, 0 }));
         Assert.That(MerchShift.Matches(new[] { 0, 3, 0, 1 }, new[] { 1, 0, 0, 1 }, new[] { 0, 3, 0, 1 }));
+        var tour = Fresh();
+        tour.pos = tour.nodes.First(n => n.type == "show").id;
+        tour.phase = "stop";
+        tour.merch = new[] { 1, 3, 0, 0 };
+        var shift = new MerchShift(tour, 35);
+        shift.Next();
+        record.CopyTo(shift.Order, 0);
+        shift.Restock(1);
+        for (int i = 0; i < 3; i++) Assert.That(shift.Pack(1));
+        Assert.That(shift.Trade && !shift.WrongItem);
+        Assert.That(shift.Payout, Is.EqualTo(13));
+        Assert.That(shift.HandOver());
+        Assert.That(shift.LastSale, Is.EqualTo(13));
+        Assert.That(shift.Stock, Is.EqualTo(record));
     }
 
     [Test] public void MerchOrdersRecoverFromMistakesAndSettleOnlyOnce()
@@ -263,7 +373,7 @@ public sealed class TourTests
         Assert.That(shift.Settle(tour)); Assert.That(shift.Settle(tour), Is.False);
         Assert.That(tour.phase, Is.EqualTo("stop"));
         Assert.That(tour.cash, Is.EqualTo(350 + shift.Revenue));
-        Assert.That(tour.merch[1], Is.EqualTo(9 - shift.Revenue / 5));
+        Assert.That(tour.merch[1], Is.EqualTo(8 - Merch.Value(shift.Order) / 5));
         Assert.That(Merch.CanOpen(tour, node), Is.False);
     }
 
@@ -272,12 +382,18 @@ public sealed class TourTests
         var tour = Fresh();
         tour.phase = "stop";
         tour.pos = tour.nodes.First(n => n.shop == "press").id;
+        tour.cash = 550;
         while (tour.cargo.Count < data.Vehicle(tour.vehicle).trunk) tour.cargo.Add("coffee");
         foreach (var item in Merch.Goods)
         {
             Assert.That(rules.Buy(tour, item.id));
-            Assert.That(rules.Buy(tour, item.id), Is.False);
+            Assert.That(rules.Buy(tour, item.id, 10));
+            Assert.That(rules.Buy(tour, item.id, 10));
+            Assert.That(tour.merch[Merch.Index(item.id)], Is.EqualTo(21));
         }
+        Assert.That(tour.cash, Is.EqualTo(67));
+        Assert.That(rules.Buy(tour, "shirts", 10), Is.False);
+        Assert.That(rules.Buy(tour, "shirts", -1), Is.False);
         int total = tour.merch.Sum();
         var stop = tour.nodes.First(n => n.type == "event");
         tour.pos = stop.id;

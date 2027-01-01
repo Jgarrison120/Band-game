@@ -67,16 +67,27 @@ namespace LastExit
         private void PressShop(VisualElement stock, ShopData shop)
         {
             Paper(stock);
-            stock.Add(Text("PRINT RUNS   /   ONE PACK OF EACH PER VISIT", "record-heading"));
+            stock.Add(Text("PRINT RUNS   /   SINGLES & BULK", "record-heading"));
             foreach (string id in shop.items)
             {
                 int index = Merch.Index(id);
-                var row = ProductRow(id);
+                var item = Merch.Goods[index];
+                var row = ShopItem(item.name, $"Sell for ${item.value}   /   In stock {Run.merch[index]}");
                 row.Insert(0, MerchArt("goods", index, "press-sample"));
-                row.Q<Label>(className: "shop-detail").text += "  On hand " + Run.merch[index];
+                var prices = Element("shop-tag");
+                foreach (int quantity in new[] { 1, 10 })
+                {
+                    string blocked = Rules.PurchaseBlock(Run, id, quantity);
+                    var button = Button($"×{quantity}  ·  ${quantity * item.cost}",
+                        () => Mutate(() => Rules.Buy(Run, id, quantity)), false, blocked == null);
+                    button.name = "shop-buy-" + id + (quantity == 1 ? "" : "-10");
+                    button.tooltip = blocked ?? $"Buy {quantity} × {item.name}";
+                    prices.Add(button);
+                }
+                row.Add(prices);
                 stock.Add(row);
             }
-            stock.Add(Text("Sell before shows or at a merch event. Packs use no trunk slots.", "press-note"));
+            stock.Add(Text("Reorder as often as you like. Merch uses no trunk slots.", "press-note"));
         }
 
         private void GasStation(VisualElement stock, ShopData shop)

@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace LastExit
 {
-    public sealed class TourRules
+    public sealed partial class TourRules
     {
         public readonly Catalog Data;
         private readonly System.Random random;
@@ -34,9 +34,10 @@ namespace LastExit
         public float Trait(Musician m, Func<GenreData, float> value) => m.styles.Append(m.genre).Distinct().Sum(g => value(Data.Genre(g)));
         public LineupBonus Chemistry(Tour run)
         {
-            if (run.crew.Count > 1 && run.crew[0].styles.Any(g => run.crew.All(m => m.styles.Contains(g))))
+            var band = run.Performers.ToList();
+            if (band.Count > 1 && band[0].styles.Any(g => band.All(m => m.styles.Contains(g))))
                 return new LineupBonus { name = "In Sync", opening = 10 };
-            var groups = run.crew.GroupBy(m => m.genre).ToArray();
+            var groups = band.GroupBy(m => m.genre).ToArray();
             if (groups.Length == 2 && groups[0].Count() == groups[1].Count())
                 return new LineupBonus { name = "Genre Bender", hit = .6f };
             return new LineupBonus { name = "No lineup bonus" };
@@ -114,7 +115,7 @@ namespace LastExit
             var t = Terms(r);
             var goals = new List<Goal> { new Goal { name = "Cash after fuel", value = Math.Max(0, r.cash - fuel), target = t.cash },
                 new Goal { name = "Fans this leg", value = r.fans - r.fansAtEntry, target = t.fans } };
-            if (t.drummer) goals.Add(new Goal { name = "Drummer", value = r.crew.Any(m => m.role == "Drums") ? 1 : 0, target = 1 });
+            if (t.drummer) goals.Add(new Goal { name = "Drummer", value = r.Performers.Any(m => m.role == "Drums") ? 1 : 0, target = 1 });
             if (t.strings) goals.Add(new Goal { name = "Fresh strings", value = r.cargo.Contains("strings") ? 1 : 0, target = 1 });
             return goals;
         }
@@ -141,12 +142,18 @@ namespace LastExit
         }
         public const int SongPrice = 45;
         public bool CanBuy(Tour r, string id) => PurchaseBlock(r, id) == null;
-        public string PurchaseBlock(Tour r, string id)
+        public string PurchaseBlock(Tour r, string id, int quantity = 1)
         {
             var p = Data.products.FirstOrDefault(v => v.id == id);
             if (p == null) return "Unavailable";
+            if (Merch.Index(id) >= 0)
+            {
+                if (quantity != 1 && quantity != 10) return "Invalid quantity";
+                int total = p.price * quantity;
+                return r.cash < total ? "Short $" + (total - r.cash) : null;
+            }
+            if (quantity != 1) return "Invalid quantity";
             if (r.stockBought.Contains(id)) return "Purchased";
-            if (Merch.Index(id) >= 0) return r.cash < p.price ? "Short $" + (p.price - r.cash) : null;
             if (id == "seats")
             {
                 if (r.capacity >= 6) return "Max seats";
@@ -162,14 +169,18 @@ namespace LastExit
             }
             return r.cash < p.price ? "Short $" + (p.price - r.cash) : null;
         }
-        public bool Buy(Tour r, string id)
+        public bool Buy(Tour r, string id, int quantity = 1)
         {
             if (r.phase != "stop" || Current(r).type != "shop" ||
-                !Data.shops.First(s => s.id == Current(r).shop).items.Contains(id) || !CanBuy(r, id)) return false;
-            r.cash -= Data.Product(id).price; r.stockBought.Add(id);
+                !Data.shops.First(s => s.id == Current(r).shop).items.Contains(id) || PurchaseBlock(r, id, quantity) != null) return false;
+            r.cash -= Data.Product(id).price * quantity;
             int merch = Merch.Index(id);
-            if (merch >= 0) r.merch[merch] += Merch.Goods[merch].units;
-            else if (id == "seats") r.capacity++; else if (id == "shield" || id == "chant") r.cards.Add(id); else r.cargo.Add(id);
+            if (merch >= 0) r.merch[merch] += quantity;
+            else
+            {
+                r.stockBought.Add(id);
+                if (id == "seats") r.capacity++; else if (id == "shield" || id == "chant") r.cards.Add(id); else r.cargo.Add(id);
+            }
             if (r.cash <= 0) Result(r, "Out of tour money", "The last purchase emptied your fund.");
             return true;
         }
@@ -192,7 +203,9 @@ namespace LastExit
             }
             return null;
         }
-        public bool CanPartWays(Tour r, Musician m) => r.crew.Contains(m) && !m.isPlayer && r.crew.Count > 1 &&
+        public bool CanPartWays(Tour r, Musician m) => r.crew.Contains(m) && !m.isPlayer &&
+            r.crew.Count > 1 && (r.crew.All(v => v.injuredShows <= 0) || r.Performers.Any(other => other != m && other.home < 0)) &&
+            !(r.recap?.Pending == true && (r.recap.kind == "fight" || r.recap.kind == "leave")) &&
             (r.phase == "map" || r.phase == "route" || r.phase == "stop" || r.phase == "result" || r.phase == "warmup" || r.phase == "homecoming");
         public bool PartWays(Tour r, Musician m)
         {
@@ -268,7 +281,7 @@ namespace LastExit
             {
                 int i = Giveaway(n);
                 var pack = Merch.Goods[i];
-                e.choices.Insert(e.choices.Count - 1, new EventOption("stock", $"Take the spare {pack.name.ToLowerInvariant()}s ×{pack.units}"));
+                e.choices.Insert(e.choices.Count - 1, new EventOption("stock", $"Take the spare {pack.name.ToLowerInvariant()}s ×{pack.giveaway}"));
             }
             return e;
         }
@@ -300,8 +313,8 @@ namespace LastExit
                 case "sell": return false; // Only a completed merch shift can settle sales.
                 case "stock":
                     int i = Giveaway(n); var pack = Merch.Goods[i];
-                    r.merch[i] += pack.units;
-                    body = $"You packed {pack.units} {pack.name.ToLowerInvariant()}s for the next merch table."; break;
+                    r.merch[i] += pack.giveaway;
+                    body = $"You packed {pack.giveaway} {pack.name.ToLowerInvariant()}s for the next merch table."; break;
                 case "rest": Recover(r, 2); body = "Everyone recovered 2 stamina."; break;
                 case "bench": r.cash -= 35; r.capacity++; body = "The lineup now has " + r.capacity + " seats."; break;
                 case "toll": r.cash -= 26; body = "The toll road cost $26."; break;
@@ -341,22 +354,25 @@ namespace LastExit
             if ((!warmup && (r.phase != "stop" || (Current(r).type != "show" && !final))) || !r.tracks.Contains(track) || notes < 1) return false;
             var t = Terms(r); bool good = crowd >= (final ? t.crowd : 35) && hits >= Math.Ceiling(notes * (final ? t.accuracy : 30) / 100d);
             var taste = Venue(r, Data.Track(track));
-            float basePay = warmup ? 35 + crowd * .35f : 65 + crowd * .8f + r.crew.Sum(m => m.charisma) * 2;
-            int pay = good ? Mathf.RoundToInt((basePay + r.crew.Sum(m => Trait(m, g => g.fee))) * taste.cash) : -30;
+            var played = r.Performers.ToArray();
+            float basePay = warmup ? 35 + crowd * .35f : 65 + crowd * .8f + played.Sum(m => m.charisma) * 2;
+            int pay = good ? Mathf.RoundToInt((basePay + played.Sum(m => Trait(m, g => g.fee))) * taste.cash) : -30;
             int fans = good ? Mathf.RoundToInt((8 + 16f * hits / notes + crowd * .1f) * taste.fans) : 0;
             r.cash += pay; r.earnings += Math.Max(0, pay); r.fans += fans; r.shows++;
-            string body = $"Door pay $"+pay+" · "+fans+" new fans. "+hits+"/"+notes+" notes. "+taste.name+".";
-            if (!good && r.crew.Count > 1)
+            var recap = r.recap = new ShowRecap { track = track, hits = hits, notes = notes, crowd = Mathf.RoundToInt(crowd),
+                pay = pay, fans = fans, warmup = warmup };
+            Result(r, "", $"Door pay ${pay} · {fans} new fans. {hits}/{notes} notes. {taste.name}.");
+            WriteReview(r, recap, good);
+            if (!final) Backstage(r, recap, played, good);
+            foreach (var m in r.crew)
             {
-                var m = r.crew.Where(v => !v.isPlayer).OrderBy(v => v.stamina).FirstOrDefault();
-                if (m != null) { r.crew.Remove(m); body += " " + m.name + " left the band."; }
+                if (m.injuredShows > 0) m.injuredShows--;
+                m.stamina = Math.Min(m.maxStamina, m.stamina + (good ? 2 : 1) + (int)Trait(m, g => g.recovery));
             }
-            foreach (var m in r.crew) m.stamina = Math.Min(m.maxStamina, m.stamina + (good ? 2 : 1) + (int)Trait(m, g => g.recovery));
-            Result(r, good ? "That was a show." : "Rough set", body);
             if (final)
             {
                 r.phase = good && r.cash > 0 ? "encore" : "lost";
-                if (r.phase == "encore") { r.cash += t.reward; r.earnings += t.reward; r.resultBody += " Headliner bonus $" + t.reward + "."; }
+                if (r.phase == "encore") { recap.bonus = t.reward; r.cash += t.reward; r.earnings += t.reward; r.resultBody += " Headliner bonus $" + t.reward + "."; }
             }
             return true;
         }
