@@ -13,7 +13,7 @@ namespace LastExit
     [Serializable] public sealed class GenreData
     {
         public string id, name, perk, drawback, venue, offer;
-        public float fee, window, recovery, hit, miss, perfect, ordinary, longDrive;
+        public float fee, recovery, hit, miss, perfect, ordinary, longDrive;
     }
     [Serializable] public sealed class MemberData { public int id, talent, stamina, charisma; public string name, role; }
     [Serializable] public sealed class ContractData { public string id, name; public int cash, fans, reward, crowd, accuracy; public bool drummer, strings; }

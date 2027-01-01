@@ -14,16 +14,12 @@ namespace LastExit
         public Catalog Data { get; private set; }
         public TourRules Rules { get; private set; }
         public string ScreenName { get; private set; }
-        public RhythmSession Session { get; private set; }
-        private VisualElement root, screen, popup, stage;
-        private Label footer, crowdLabel, comboLabel, clockLabel, judgment;
-        private ProgressBar meter;
+        public CrowdSession Session { get; private set; }
+        private VisualElement root, screen, popup;
+        private Label footer;
         private AudioSource audioSource;
         private PanelSettings runtimePanel;
-        private readonly List<VisualElement> lanes = new List<VisualElement>(), outerZones = new List<VisualElement>(), goldZones = new List<VisualElement>(), crowdGroups = new List<VisualElement>();
-        private readonly Dictionary<BeatNote, VisualElement> noteElements = new Dictionary<BeatNote, VisualElement>();
         private readonly HashSet<KeyCode> held = new HashSet<KeyCode>();
-        private readonly Dictionary<string, Button> cardButtons = new Dictionary<string, Button>();
         private string draftName = "Dead Air Club", draftCountry = "US", draftVehicle = "van", draftMode = "normal", draftGenre = "punk", draftContract = "club", inventoryTab = "band";
         private string draftPlayerName = "Alex", draftPlayerGenre = "punk", draftRole = "Vocals";
         private int draftPortrait, draftPartner = -1;
@@ -32,7 +28,6 @@ namespace LastExit
         private Button setupNext;
         private int setupStep;
         private bool paused, transition, motion, openedMenu;
-        private float startedAt;
         private AudioClip preview;
 
         private void Awake()
@@ -57,6 +52,7 @@ namespace LastExit
             root.styleSheets.Add(Resources.Load<StyleSheet>("LastExit/UI/Shop"));
             root.styleSheets.Add(Resources.Load<StyleSheet>("LastExit/UI/Road"));
             root.styleSheets.Add(Resources.Load<StyleSheet>("LastExit/UI/AfterShow"));
+            root.styleSheets.Add(Resources.Load<StyleSheet>("LastExit/UI/WinCrowd"));
             root.focusable = true;
             root.RegisterCallback<GeometryChangedEvent>(_ => root.EnableInClassList("compact", root.resolvedStyle.width < 1000 || root.resolvedStyle.height < 650));
             root.RegisterCallback<KeyDownEvent>(KeyDown, TrickleDown.TrickleDown);
@@ -96,7 +92,7 @@ namespace LastExit
             root.EnableInClassList("opening-mode", name == "menu");
             bool booking = name == "setup";
             root.EnableInClassList("setup-mode", booking);
-            bool roadside = name == "inventory" || name == "soundcheck" || name == "shop" || name == "event" || name == "merch" || name == "travel" || name == "after-show";
+            bool roadside = name == "show" || name == "inventory" || name == "soundcheck" || name == "shop" || name == "event" || name == "merch" || name == "travel" || name == "after-show";
             root.EnableInClassList("shop-mode", roadside);
             if (booking || name == "routes" || name == "map" || name == "menu" || roadside) return;
             var heading = Element("heading");
@@ -105,7 +101,7 @@ namespace LastExit
             {
                 var hud = Element("row hud");
                 hud.Add(Text("$" + Math.Max(0, Run.cash) + "  ·  " + Run.fans + " fans  ·  " + Run.crew.Count + "/" + Run.capacity, "chip"));
-                if (name != "show") hud.Add(Button("Band & gear", () => Inventory("band")));
+                hud.Add(Button("Band & gear", () => Inventory("band")));
                 heading.Add(hud);
             }
             screen.Add(heading);
@@ -228,7 +224,7 @@ namespace LastExit
             {
                 int fuel = Rules.AtDesk(Run) ? Rules.TravelCost(Run, Run.nodes[Rules.Current(Run).links[0]]).cost : 0;
                 foreach (var g in Rules.Goals(Run, fuel)) p.Add(Text((g.Met ? "✓ " : "○ ") + g.name + "  " + g.value + "/" + g.target));
-                var t = Rules.Terms(Run); p.Add(Text($"Finale: {t.crowd}% crowd · {t.accuracy}% notes · $"+t.reward+" bonus."));
+                var t = Rules.Terms(Run); p.Add(Text($"Finale needs {t.crowd}% crowd · {CrowdSession.Required(t.accuracy)}/5 rounds · $"+t.reward+" bonus."));
             });
         }
         private void BookingDesk()
@@ -299,7 +295,7 @@ namespace LastExit
                 tracks.FindIndex(t => t.id == Rules.Selected(Run).id)) { name = "show-setlist" };
             var venue = Text(VenueDescription()); panel.Add(dropdown); panel.Add(venue);
             bool ready = Run.Performers.Any();
-            string Level() => ready ? $"Difficulty {RhythmSession.Level(Run, Rules.Selected(Run)) + 1}/5   /   {Rules.Chemistry(Run).name}" : "No playable lineup";
+            string Level() => ready ? $"Difficulty {CrowdSession.Level(Run, Rules.Selected(Run)) + 1}/5   /   {Rules.Chemistry(Run).name}" : "No playable lineup";
             var level = Text(Level(), "card-title"); panel.Add(level);
             dropdown.RegisterValueChangedCallback(e =>
             {
@@ -307,26 +303,22 @@ namespace LastExit
                 title.text = Rules.Selected(Run).title; venue.text = VenueDescription(); level.text = Level();
             });
             var lineup = Element("row set-passes"); panel.Add(lineup);
-            var playing = RhythmSession.Lineup(Run);
+            var playing = Run.Performers.ToArray();
             foreach (var member in playing.Concat(Run.crew.Where(m => !m.Ready)))
             {
                 var pass = Element("set-pass"); lineup.Add(pass);
                 pass.Add(Portrait(member));
-                pass.Add(Text(member.Ready ? RhythmSession.Key(playing, Array.IndexOf(playing, member)) : "OUT", "pass-key"));
+                pass.Add(Text(member.Ready ? member.name.Split(' ')[0] : "OUT", "pass-key"));
                 pass.Add(Text(member.role, "chip"));
                 pass.tooltip = member.name + " · " + member.Status;
             }
             var resting = Run.crew.Where(m => !m.Ready).Select(m => m.name + " · " + m.Status);
             if (resting.Any()) panel.Add(Text(string.Join("    /    ", resting), "chip"));
             var t = Rules.Terms(Run); bool final = Run.phase != "warmup" && Rules.Current(Run).type == "final";
-            panel.Add(Text($"Target  /  {(final ? t.crowd : 35)}% crowd and {(final ? t.accuracy : 30)}% notes. Gold hits earn extra crowd."));
+            panel.Add(Text($"Win the Crowd   /   Reach {(final ? t.crowd : 35)}% crowd and win {(final ? CrowdSession.Required(t.accuracy) : 2)} of 5 rounds."));
             var actions = Actions(panel);
             actions.Add(Button("Preview", () => Preview(Rules.Selected(Run))));
-            actions.Add(Button("Controls & lineup", () => ShowPopup("Stage controls", p =>
-            {
-                for (int i = 0; i < playing.Length; i++) p.Add(Text(RhythmSession.Key(playing, i) + " · " + playing[i].name + " · " + playing[i].role));
-                p.Add(Text("Later stops, clashing band styles and songs the venue dislikes make the beat chart harder."));
-            }), false, ready));
+            actions.Add(Button("How to play", ShowInstructions));
             actions.Add(Button("Start set", () => StartShow(false), true, ready));
             if (!ready)
             {
@@ -388,9 +380,14 @@ namespace LastExit
             panel.Add(Button("Main menu", Menu));
         }
 
-        private static string CardName(string id) => id == "ballad" ? "Power Ballad" : id == "shield" ? "Crowd Shield" : "Call & Response";
-        private static string CardDescription(string id) => id == "ballad" ? "+22 crowd once per show." :
-            id == "shield" ? "Widen the timing window for eight seconds." : "Double crowd gains on the next five hits.";
+        private static string CardName(string id) => id switch
+        {
+            "ballad" => "Power Ballad", "shield" => "Crowd Shield", "dive" => "Stage Dive", _ => "Call & Response"
+        };
+        private static string CardDescription(string id) => id switch
+        {
+            "ballad" => "+14 to target", "shield" => "Block round losses", "dive" => "+6 to all", _ => "Next card ×2"
+        };
 
         private void Practice()
         {
@@ -427,53 +424,19 @@ namespace LastExit
             if (!practice && !Run.Performers.Any()) return;
             if (band == null || !band.Performers.Any() || band.phase == "lost" || band.phase == "won")
                 band = Rules.NewTour("Rehearsal band", "US", "van", "starter", "punk", "club");
-            var track = selected ?? Rules.Selected(band);
+            var track = practice && selected != null ? selected : Rules.Selected(band);
             var clip = Resources.Load<AudioClip>(track.resource);
             if (clip == null) { ShowPopup("Song unavailable", p => p.Add(Text("The audio file for " + track.title + " could not be loaded."))); return; }
-            Display("show", track.title, (practice ? "Rehearsal" : band.name) + " · " + Data.Genre(track.genre).name);
-            Session = new RhythmSession(Rules, band, track, practice);
-            lanes.Clear(); outerZones.Clear(); goldZones.Clear(); crowdGroups.Clear(); noteElements.Clear(); cardButtons.Clear(); held.Clear();
+            Display("show", "");
+            Session = new CrowdSession(Rules, band, track, practice);
             paused = false;
-            var stats = Element("row show-stats"); screen.Add(stats);
-            meter = new ProgressBar { title = "Crowd", lowValue = 0, highValue = 100, value = Session.Crowd };
-            meter.AddToClassList("crowd-meter"); stats.Add(meter);
-            crowdLabel = Text("", "chip"); comboLabel = Text("0 COMBO", "chip"); clockLabel = Text("0:00", "chip");
-            stats.Add(crowdLabel); stats.Add(comboLabel); stats.Add(clockLabel); stats.Add(Button("Pause", PauseMenu));
-            stage = Element("stage");
-            stage.style.backgroundImage = new StyleBackground(Resources.Load<Texture2D>("LastExit/Art/show-crowd"));
-            screen.Add(stage);
-            var silhouettes = Element("crowd-foreground"); silhouettes.pickingMode = PickingMode.Ignore; stage.Add(silhouettes);
-            for (int i = 0; i < 6; i++)
-            {
-                var group = Art("show-crowd-front", "crowd-group"); group.uv = new Rect(i / 6f, 0, 1 / 6f, 1);
-                group.scaleMode = ScaleMode.StretchToFill; silhouettes.Add(group); crowdGroups.Add(group);
-            }
-            var laneRow = Element("lane-row"); stage.Add(laneRow);
-            for (int i = 0; i < Session.Band.Length; i++)
-            {
-                int index = i;
-                var column = Element("lane-column"); laneRow.Add(column);
-                var identity = Element("lane-identity");
-                identity.Add(Portrait(Session.Band[i])); identity.Add(Text(Session.Band[i].name, "lane-name"));
-                identity.Add(Text(Session.Band[i].role, "muted")); column.Add(identity);
-                var lane = Element("lane"); lanes.Add(lane); column.Add(lane);
-                var green = Element("timing-window"); var gold = Element("perfect-window");
-                green.pickingMode = gold.pickingMode = PickingMode.Ignore;
-                lane.Add(green); lane.Add(gold); outerZones.Add(green); goldZones.Add(gold);
-                var center = Element("hit-line"); center.style.top = Length.Percent(RhythmSession.HitPosition * 100); lane.Add(center);
-                lane.RegisterCallback<PointerDownEvent>(e => { HitLane(index); e.StopPropagation(); });
-                var key = Button(Session.KeyLabel(i), () => HitLane(index)); key.AddToClassList("lane-key"); column.Add(key);
-            }
-            var below = Element("row show-controls"); screen.Add(below);
-            judgment = Text("Gold = perfect · green = hit", "judgment"); below.Add(judgment);
-            for (int i = 0; i < Session.Cards.Length; i++)
-            {
-                string id = Session.Cards[i];
-                var card = Button((i + 1) + " · " + CardName(id), () => PlayCard(id)); card.tooltip = CardDescription(id);
-                cardButtons[id] = card; below.Add(card);
-            }
-            footer.text = Session.Effect.ToUpperInvariant() + " · ONE LANE PER MEMBER · SPACE IS DRUMS · ESC TO PAUSE";
-            effects.Stop(); Mix(); audioSource.clip = clip; audioSource.Play(); startedAt = Time.unscaledTime;
+            held.Clear();
+            BuildStage();
+            effects.Stop();
+            Mix();
+            audioSource.clip = clip;
+            audioSource.loop = true;
+            audioSource.Play();
             root.Focus();
         }
         public double SongTime => Session == null || audioSource.clip == null ? 0 :
@@ -482,59 +445,7 @@ namespace LastExit
         {
             if (preview != null && !audioSource.isPlaying) StopPreview();
             if (shift != null) { if (popup == null) UpdateMerch(Time.unscaledDeltaTime); return; }
-            if (Session == null || paused) return;
-            double now = SongTime;
-            foreach (int lane in Session.Missed(now)) { judgment.text = "Miss"; lanes[lane].RemoveFromClassList("hit"); }
-            for (int i = 0; i < lanes.Count; i++)
-            {
-                float height = lanes[i].resolvedStyle.height;
-                if (float.IsNaN(height) || height <= 0) continue;
-                float target = height * RhythmSession.HitPosition;
-                float window = (float)(Session.Window(i, now) / RhythmSession.TravelTime) * target;
-                float perfect = (float)(Session.Perfect(i, now) / RhythmSession.TravelTime) * target;
-                outerZones[i].style.top = target - window; outerZones[i].style.height = window * 2;
-                goldZones[i].style.top = target - perfect; goldZones[i].style.height = perfect * 2;
-            }
-            foreach (var note in Session.Notes)
-            {
-                if (note.done)
-                {
-                    if (noteElements.TryGetValue(note, out var old)) { old.RemoveFromHierarchy(); noteElements.Remove(note); }
-                    continue;
-                }
-                double remaining = note.time - now;
-                if (remaining > RhythmSession.TravelTime) continue;
-                if (!noteElements.TryGetValue(note, out var visual))
-                {
-                    visual = Element("note"); visual.pickingMode = PickingMode.Ignore;
-                    lanes[note.lane].Add(visual); noteElements[note] = visual;
-                }
-                float height = lanes[note.lane].resolvedStyle.height;
-                visual.style.top = (float)(RhythmSession.HitPosition * height * (1 - remaining / RhythmSession.TravelTime)) - 5;
-            }
-            meter.value = Session.Crowd; crowdLabel.text = Mathf.RoundToInt(Session.Crowd) + "% CROWD";
-            comboLabel.text = Session.Combo + " COMBO";
-            clockLabel.text = "0:" + Math.Min(59, (int)now).ToString("00") + " / 0:" + ((int)Session.Track.duration).ToString("00");
-            for (int i = 0; i < crowdGroups.Count; i++)
-            {
-                float wave = motion ? Mathf.Sin((float)now * Session.Track.bpm / 60 * Mathf.PI * 2 + i * 1.7f) * (2 + Session.Crowd * .05f) : 0;
-                crowdGroups[i].style.translate = new Translate(0, wave);
-            }
-            if (!audioSource.isPlaying && Time.unscaledTime - startedAt > .5f) FinishShow();
-        }
-        private void HitLane(int lane)
-        {
-            if (Session == null || paused) return;
-            var hit = Session.Hit(lane, SongTime); judgment.text = hit.text;
-            judgment.EnableInClassList("perfect", hit.perfect);
-            var surface = lanes[lane]; surface.EnableInClassList("hit", hit.hit);
-            surface.schedule.Execute(() => surface.RemoveFromClassList("hit")).StartingIn(120);
-            root.Focus();
-        }
-        private void PlayCard(string id)
-        {
-            if (Session == null || paused || !Session.PlayCard(id, SongTime)) return;
-            cardButtons[id].SetEnabled(false); judgment.text = CardName(id); root.Focus();
+            if (Session != null && !paused) AnimateStage();
         }
         private void KeyDown(KeyDownEvent e)
         {
@@ -544,28 +455,30 @@ namespace LastExit
                 e.StopImmediatePropagation(); return;
             }
             if (Session == null) return;
+            if (paused && e.keyCode != KeyCode.Escape) return;
             if (!held.Add(e.keyCode)) { e.StopImmediatePropagation(); return; }
+            int slot = (int)e.keyCode - (int)KeyCode.Alpha1;
             if (e.keyCode == KeyCode.Escape) { if (popup != null) ClosePopup(); else PauseMenu(); }
-            else if (!paused)
-            {
-                var letters = new[] { KeyCode.A, KeyCode.S, KeyCode.D, KeyCode.F, KeyCode.G, KeyCode.H };
-                for (int i = 0; i < Session.Band.Length; i++)
-                    if (e.keyCode == (Session.KeyLabel(i) == "SPACE" ? KeyCode.Space : letters[i])) HitLane(i);
-                int card = e.keyCode == KeyCode.Alpha1 ? 0 : e.keyCode == KeyCode.Alpha2 ? 1 : e.keyCode == KeyCode.Alpha3 ? 2 : -1;
-                if (card >= 0 && card < Session.Cards.Length) PlayCard(Session.Cards[card]);
-            }
+            else if (slot >= 0 && slot < CrowdSession.HandSize) PlayMove(slot);
+            else if (e.keyCode == KeyCode.Q) Aim(0);
+            else if (e.keyCode == KeyCode.W) Aim(1);
+            else if (e.keyCode == KeyCode.E) Aim(2);
+            else if (e.keyCode == KeyCode.R) RedrawHand();
+            else if (e.keyCode == KeyCode.Space) AdvanceShow();
+            else return;
             e.StopImmediatePropagation();
         }
+
         private void FinishShow()
         {
             var result = Session;
-            result.Missed(result.Track.duration + 1).ToList();
             EndAudio();
             if (result.Practice)
             {
-                Menu(); ShowPopup("Rehearsal complete", p => p.Add(Text(result.Hits + "/" + result.Notes.Count + " notes · " + Mathf.RoundToInt(result.Crowd) + "% crowd. Tour unchanged.")));
+                Menu();
+                ShowPopup("Rehearsal complete", p => p.Add(Text($"{result.Met}/5 rounds won · {result.Crowd}% crowd. Tour unchanged.")));
             }
-            else { Rules.Settle(Run, result.Crowd, result.Hits, result.Notes.Count, result.Track.id); Save(); RenderTour(); }
+            else { Rules.Settle(Run, result); Save(); RenderTour(); }
         }
         private void PauseAudio()
         { if (paused) return; paused = true; audioSource.Pause(); held.Clear(); }
@@ -573,14 +486,14 @@ namespace LastExit
         { if (!paused || Session == null) return; paused = false; audioSource.UnPause(); held.Clear(); root.Focus(); }
         private void EndAudio()
         {
-            audioSource.Stop(); audioSource.clip = null; preview = null; Session = null; paused = false; held.Clear(); if (radio != null) Mix();
+            audioSource.Stop(); audioSource.loop = false; audioSource.clip = null; preview = null; Session = null; paused = false; held.Clear(); if (radio != null) Mix();
         }
         private void PauseMenu()
         {
             if (Session == null) return;
             ShowPopup("Set paused", p =>
             {
-                p.Add(Text("The song and timing clock are paused together. Checkpoints stay at the last tour stop."));
+                p.Add(Text("The song is paused. Take your time choosing cards. Checkpoints stay at the last tour stop."));
                 p.Add(Button("Resume set", ClosePopup, true)); p.Add(Button("Settings", Settings));
                 p.Add(Button(Session.Practice ? "Leave rehearsal" : "Return to checkpoint", () =>
                 { EndAudio(); ClosePopup(); Run = Checkpoint.Load(Data); if (Run == null) Menu(); else RenderTour(); }));
@@ -616,7 +529,7 @@ namespace LastExit
                     box.Add(Button("Quit to desktop", Quit, true));
                     box.Add(Button("Cancel", Settings));
                 })));
-                p.Add(Text("A / S / D / F / G / H · Space for the last drummer. Cards: 1 / 2 / 3. Escape: pause."));
+                p.Add(Text("Target with Q W E. Play cards with 1–5, redraw with R, end rounds with Space and pause with Escape."));
             });
         }
         private void Handbook()
@@ -624,7 +537,7 @@ namespace LastExit
             ShowPopup("How to tour", p => Paged(p, new[]
             {
                 "Choose a country and book your contract. Pick a route on the placemat and follow connected stops. Drives cost fuel and stamina. Running out of cash ends the tour.",
-                "Shows earn cash and fans. Every musician gets one lane. Space belongs to drums. Hit notes on the gold line; green also counts. Use cards once per set.",
+                "Win the Crowd in five rounds. Pick a group and play cards to meet the requests. Match sounds for extra hype. Win groups at 70% for better pay, fans or tips.",
                 "Members bring one song. Learn more from Detours and music stores. Match the venue’s preferred genres for better door pay and fans.",
                 "Get merch at The Press or Detours. Work the table after a show or on a merch Detour. Open boxes, drag items to the bag, then drag the bag to the fan.",
                 "Styles stack their perks and drawbacks. A shared style gives In Sync. An equal split between two primary genres gives Genre Bender.",

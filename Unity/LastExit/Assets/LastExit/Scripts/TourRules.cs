@@ -11,6 +11,7 @@ namespace LastExit
         private readonly System.Random random;
         public TourRules(Catalog data, int seed = -1) { Data = data; random = seed < 0 ? new System.Random() : new System.Random(seed); }
         public List<T> Shuffle<T>(IEnumerable<T> source) => source.OrderBy(_ => random.Next()).ToList();
+        internal bool Chance(int percent) => random.Next(100) < percent;
         public T Pick<T>(IEnumerable<T> source) { var items = source.ToList(); return items[random.Next(items.Count)]; }
         public Musician Member(int index, string genre)
         {
@@ -311,6 +312,8 @@ namespace LastExit
                     e.choices.Add(new EventOption("toll", "Take the toll road · $26"));
                     e.choices.Add(new EventOption("patch", "Double back · -2 stamina")); break;
             }
+            if ((n.encounter == "demo" || n.encounter == "scene") && !r.cards.Contains("dive"))
+                e.choices.Add(new EventOption("dive", "Learn Stage Dive · +6 to all groups once per show"));
             if (n.encounter == "demo" || n.encounter == "scene" || n.encounter == "seat")
             {
                 int i = Giveaway(n);
@@ -352,6 +355,7 @@ namespace LastExit
             }
             else switch (id)
             {
+                case "dive": r.cards.Add("dive"); body = "Stage Dive added to your show cards."; break;
                 case "tool": r.cargo.Add("repair"); body = "Packed a repair kit for the next breakdown."; break;
                 case "fix":
                     var damaged = r.crew.Select(m => m.equipped).Concat(r.spares).OrderBy(i => i.condition).First();
@@ -407,7 +411,16 @@ namespace LastExit
             else r.cargo.Add("strings");
             r.cash -= 36; return true;
         }
-        public bool Settle(Tour r, float crowd, int hits, int notes, string track)
+        public bool Settle(Tour r, CrowdSession show)
+        {
+            if (show.Practice || !show.Finished) return false;
+            return Settle(r, show.Crowd, show.Met, CrowdSession.Rounds, show.Track.id, show);
+        }
+        public bool Settle(Tour r, float crowd, int hits, int notes, string track) =>
+            Settle(r, crowd, hits, notes, track, null);
+
+        // Preserve the existing score fraction in checkpoints, including old rhythm recaps.
+        private bool Settle(Tour r, float crowd, int hits, int notes, string track, CrowdSession show)
         {
             bool warmup = r.phase == "warmup", final = !warmup && Current(r).type == "final";
             if ((!warmup && (r.phase != "stop" || (Current(r).type != "show" && !final))) || !r.tracks.Contains(track) || notes < 1) return false;
@@ -423,10 +436,21 @@ namespace LastExit
                 pay = Mathf.RoundToInt(pay * (1 + .20f * played.Count(m => m.legend == "closer") + (r.mods.Contains("door") ? .1f : 0)));
                 fans = Mathf.RoundToInt(fans * (1 + .25f * played.Count(m => m.legend == "draw")));
             }
+            if (good && show != null) { pay += show.ExtraPay; fans += show.ExtraFans; }
             r.cash += pay; r.earnings += Math.Max(0, pay); r.fans += fans; r.shows++;
             var recap = r.recap = new ShowRecap { track = track, hits = hits, notes = notes, crowd = Mathf.RoundToInt(crowd),
                 pay = pay, fans = fans, warmup = warmup };
-            Result(r, "", $"Door pay ${pay} · {fans} new fans. {hits}/{notes} notes. {taste.name}.");
+            if (show != null)
+            {
+                recap.performance = true;
+                if (good)
+                {
+                    recap.tipBoost = show.TipBoost;
+                    recap.crowdRewards = string.Join("   /   ", show.Groups.Where(g => g.Won).Select(g => g.name + " " + g.reward));
+                }
+            }
+            string unit = show == null ? "notes" : "rounds";
+            Result(r, "", $"Door pay ${pay} · {fans} new fans. {hits}/{notes} {unit}. {taste.name}.");
             WriteReview(r, recap, good);
             if (!final) Backstage(r, recap, played, good);
             foreach (var m in played) recap.damage += Wear(r, m, random.Next(8, 17));

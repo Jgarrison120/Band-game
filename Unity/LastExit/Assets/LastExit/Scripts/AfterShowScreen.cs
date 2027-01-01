@@ -36,9 +36,11 @@ namespace LastExit
                 score.Add(box);
             }
             Stat("CROWD", recap.crowd + "%");
-            Stat($"HITS  {recap.hits}/{recap.notes}", Mathf.RoundToInt(100f * recap.hits / recap.notes) + "%");
+            if (recap.performance) Stat("ROUNDS WON", recap.hits + "/" + recap.notes);
+            else Stat($"HITS  {recap.hits}/{recap.notes}", Mathf.RoundToInt(100f * recap.hits / recap.notes) + "%");
             Stat("DOOR PAY", recap.pay < 0 ? "-$" + -recap.pay : "$" + recap.pay);
             Stat("FANS", "+" + recap.fans);
+            if (!string.IsNullOrEmpty(recap.crowdRewards)) ticket.Add(Text(recap.crowdRewards, "set-key"));
             if (recap.bonus > 0) ticket.Add(Text("HEADLINER BONUS   +$" + recap.bonus, "set-bonus"));
 
             if (!string.IsNullOrEmpty(recap.damage))
