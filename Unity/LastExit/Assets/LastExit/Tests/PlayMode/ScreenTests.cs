@@ -419,7 +419,9 @@ public sealed class ScreenTests
             Assert.That(root.Q("customer-1"), Is.Not.Null);
             Capture(target, "last-exit-merch-arriving");
             yield return new WaitForSecondsRealtime(10.5f);
-            for (int i = 0; i < 4; i++) PressNamed(root, "box-" + i);
+            Assert.That(root.Query<Button>(className: "fan-bag").ToList().Count, Is.EqualTo(5));
+            Assert.That(root.Q("box-0"), Is.Null);
+            Assert.That(root.Query<Image>(className: "pile-image").ToList().All(a => a.image.name == "merch-stock"));
             yield return null; yield return null;
             Capture(target, "last-exit-merch-counter");
             var faces = root.Query<Image>(className: "customer").ToList();
@@ -435,25 +437,23 @@ public sealed class ScreenTests
                 Assert.That(faces.Select(face => (face.image, face.uv)), Is.EqualTo(art));
                 Assert.That(faces.Select(face => face.worldBound), Is.EqualTo(bounds));
             }
-            PressNamed(root, "fan-1"); PressNamed(root, "fan-0"); yield return null;
+            var bag = root.Q("bag-0");
+            int Wanted(int n) => System.Array.FindIndex(Merch.Goods,
+                g => root.Q("fan-" + n).Q<Label>(className: "ticket").text.StartsWith(g.name));
+            int wanted = Wanted(0);
+            var nextBag = root.Q("bag-1");
+            int second = Wanted(1);
+            Drag(root.Q("pile-" + second), nextBag); yield return null; yield return null;
             SameFaces();
-            var bag = root.Q("bag");
-            int wanted = System.Array.FindIndex(Merch.Goods, g => root.Q<Label>(className: "ticket").text.StartsWith(g.name));
-            int wrong = (wanted + 1) % 4;
-            Drag(root.Q("pile-" + wrong), bag); yield return null;
-            Assert.That(root.Q("bag-contents").ClassListContains("wrong-item"));
-            SameFaces();
-            yield return null; Capture(target, "last-exit-merch-wrong");
-            Drag(bag, faces[0]); yield return null;
-            SameFaces();
-            Assert.That(root.Q<Label>(className: "shift-feedback").text, Does.Contain("Wrong order"));
-            PressNamed(root, "remove-" + wrong);
-            Drag(root.Q("pile-" + wanted), bag); yield return null; yield return null;
-            Assert.That(bag.ClassListContains("bag-ready"), Is.True);
-            SameFaces();
+            Assert.That(root.Q("fan-1").ClassListContains("partial"));
+            Assert.That(root.Q("fan-0").ClassListContains("partial"), Is.False);
+            PressNamed(root, "bag-1"); yield return null;
+            Assert.That(root.Q("fan-1").ClassListContains("partial"), Is.False);
+            Drag(root.Q("pile-" + second), nextBag); yield return null; yield return null;
             Capture(target, "last-exit-merch-packed");
-            PressNamed(root, "fan-3");
-            Drag(bag, faces[0]); yield return null; yield return null;
+            Drag(root.Q("pile-" + wanted), bag); yield return null; yield return null;
+            Assert.That(root.Q("bag-1"), Is.SameAs(nextBag));
+            Assert.That(root.Q("fan-1").ClassListContains("partial"));
             yield return new WaitForSecondsRealtime(.4f);
             Assert.That(root.Q("fan-0"), Is.Null);
             Assert.That(root.Q("fan-3").enabledInHierarchy);
@@ -478,10 +478,9 @@ public sealed class ScreenTests
             document.panelSettings.scale = 1.25f;
             game.RenderTour(); yield return null; yield return null; Fits(root);
             Press(root, "Work the table"); yield return new WaitForSecondsRealtime(.8f);
-            PressNamed(root, "box-0"); yield return null; yield return null;
+            yield return null; yield return null;
             Fits(root); Capture(target, "last-exit-merch-small");
-            Drag(root.Q("pile-0"), root.Q("bag"));
-            Drag(root.Q("bag"), root.Q("customer-0"));
+            Drag(root.Q("pile-0"), root.Q("bag-0"));
             yield return new WaitForSecondsRealtime(1.1f);
             Press(root, "Back to review"); yield return null; yield return null;
             Assert.That(root.Query<Button>().ToList().Any(b => b.text == "Work the table"), Is.False);
@@ -494,27 +493,31 @@ public sealed class ScreenTests
             run.phase = "encore";
             run.recap = new ShowRecap { track = run.tracks[0], hits = 1, notes = 2, crowd = 50, review = "Club show" };
             run.merch = new[] { 3, 9, 0, 0 };
+            run.vehicle = "bus";
             int startCash = run.cash;
             game.RenderTour(); yield return null; yield return null;
             Press(root, "Work the table"); yield return new WaitForSecondsRealtime(.8f);
-            PressNamed(root, "box-0"); PressNamed(root, "box-1"); yield return null; yield return null;
+            yield return null; yield return null;
             int first = root.Q<Label>(className: "ticket").text.StartsWith("Record") ? 0 : 1;
-            bag = root.Q("bag");
-            Drag(root.Q("pile-" + first), bag); Drag(bag, root.Q("customer-0"));
+            Drag(root.Q("pile-" + first), root.Q("bag-0"));
             yield return new WaitForSecondsRealtime(1.8f);
             Assert.That(root.Q("fan-1").Q<Label>(className: "patience-text").text, Does.Contain("$20"));
             var tradingFan = root.Q<Image>("customer-1");
             var original = (tradingFan.image, tradingFan.uv);
             for (int i = 0; i < 4; i++)
             {
-                if (i == 2) PressNamed(root, "box-1");
-                Drag(root.Q("pile-1"), bag); yield return null;
+                if (root.Q("pile-1").ClassListContains("empty"))
+                {
+                    yield return null; Capture(target, "last-exit-merch-restock");
+                    PressNamed(root, "restock-1"); yield return null;
+                }
+                Drag(root.Q("pile-1"), root.Q("bag-1")); yield return null;
                 Assert.That((tradingFan.image, tradingFan.uv), Is.EqualTo(original));
             }
             Assert.That(root.Q<Label>(className: "shift-feedback").text, Does.Contain("$18"));
             Assert.That(root.Q<Image>("customer-1"), Is.SameAs(tradingFan));
             yield return null; Capture(target, "last-exit-merch-trade");
-            Drag(bag, tradingFan); yield return null;
+            PressNamed(root, "trade-1"); yield return null;
             Press(root, "End shift"); Press(root, "Pack up");
             var trade = Checkpoint.Load(game.Data);
             Assert.That(trade.cash, Is.EqualTo(startCash + Merch.Goods[first].value + 18));
@@ -704,7 +707,30 @@ public sealed class ScreenTests
                     Is.GreaterThan(frame.Q("shoulder1").resolvedStyle.translate.x));
                 Assert.That(frame.Q("suspension").resolvedStyle.translate.y, Is.Not.Zero);
                 Capture(target, "last-exit-highway-" + ride.id);
+                Assert.That(frame.Q("rack"), Is.Null);
                 frame.RemoveFromHierarchy();
+
+                var partial = new Highway(ride.id, new Stop { city = "El Paso" },
+                    new Stop { city = "Albuquerque", abbr = "NM" }, new Trip { hours = 4.6f, miles = 266, cost = 43 },
+                    new System.Collections.Generic.List<string> { "wheels", "spoiler", "beat", "door" });
+                root.Add(partial); yield return null; yield return null;
+                partial.Frame(.41f); yield return null; yield return null;
+                Assert.That(partial.Q("rack"), Is.Null);
+                Assert.That(partial.Q("tip"), Is.Null);
+                Assert.That(partial.Q("door"), Is.Not.Null);
+                Capture(target, "last-exit-custom-" + ride.id);
+                partial.RemoveFromHierarchy();
+                var mods = Garage.Parts.Select(part => part.id).ToList();
+                var upgraded = new Highway(ride.id, new Stop { city = "El Paso" },
+                    new Stop { city = "Albuquerque", abbr = "NM" }, new Trip { hours = 4.6f, miles = 266, cost = 43 }, mods);
+                root.Add(upgraded); yield return null; yield return null;
+                upgraded.Frame(.41f); yield return null; yield return null;
+                foreach (var mod in mods.Where(id => id != "wheels"))
+                    Assert.That(upgraded.Q<Image>(mod).image.name, Is.EqualTo(mod == "rack" ? "tour-racks" : "tour-parts"));
+                Assert.That(upgraded.Q<Image>("front-rim").image.name, Is.EqualTo("tour-parts"));
+                Assert.That(upgraded.Q("mobile-press") != null, Is.EqualTo(ride.id == "bus"));
+                Capture(target, "last-exit-built-" + ride.id);
+                upgraded.RemoveFromHierarchy();
             }
         }
         finally { document.panelSettings.targetTexture = null; target.Release(); Object.Destroy(target); }
@@ -784,7 +810,9 @@ public sealed class ScreenTests
             Press(root, "Band & gear"); yield return null; yield return null; Fits(root); Capture(target, "last-exit-band");
             Press(root, "GARAGE"); yield return null; yield return null; Fits(root);
             PressNamed(root, "install-rack"); yield return null; yield return null;
-            Assert.That(game.Run.mods, Does.Contain("rack")); Capture(target, "last-exit-garage");
+            Assert.That(game.Run.mods, Does.Contain("rack"));
+            Assert.That(root.Q(className: "garage-preview").worldBound.height, Is.GreaterThan(85));
+            Capture(target, "last-exit-garage");
             Press(root, "INSTRUMENTS"); yield return null; yield return null; Fits(root); Capture(target, "last-exit-instruments");
             Press(root, "GEAR"); yield return null; yield return null; Fits(root); Capture(target, "last-exit-gear");
             Press(root, "CARDS"); yield return null; yield return null; Fits(root);

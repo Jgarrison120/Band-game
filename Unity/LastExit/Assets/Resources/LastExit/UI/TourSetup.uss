@@ -234,7 +234,8 @@
 .vehicle-preview { width: 40%; height: 85%; margin-right: 3%; }
 .vehicle-info { width: 56%; }
 .booking-sheet .vehicle-title { font-size: 16px; -unity-font-style: bold-and-italic; }
-.booking-sheet .vehicle-stats { font-size: 13px; -unity-font-style: normal; margin-top: 3px; }
+.booking-sheet .vehicle-stats { font-size: 13px; -unity-font-style: normal; margin-top: 2px; white-space: normal; }
+.booking-sheet .vehicle-ability { -unity-font-style: bold; }
 .booking-sheet .vehicle-info .booking-mark { font-size: 12px; height: 23px; margin-top: 6px; }
 .compact .booking-sheet .fleet-grid Button.vehicle-card { padding: 4px 9px; }
 .compact .booking-sheet .vehicle-stats { font-size: 12px; }

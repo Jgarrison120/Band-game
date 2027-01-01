@@ -220,3 +220,8 @@
 .compact .green-room .road-case .roster-grid { margin-top: 6px; }
 .compact .green-room .road-case .roster-gear { font-size: 10px; }
 .compact .green-room .supply-row { padding: 7px; }
+
+.garage-preview { flex-grow: 1; flex-basis: 0; min-height: 0; margin: 6px 0 0; }
+.green-room .road-case .work-list.garage-list { flex-shrink: 0; margin-top: 6px; }
+.green-room .road-case .work-list.garage-list Button { min-height: 0; height: 42px; font-size: 14px; padding: 2px; margin: 3px; }
+.compact .green-room .road-case .work-list.garage-list Button { height: 35px; margin: 2px; font-size: 12px; }

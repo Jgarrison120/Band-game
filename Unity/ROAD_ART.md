@@ -1,6 +1,6 @@
 # Detours and merch table
 
-Original artwork created with the built-in imagegen tool. The venue is a full-screen backdrop. UI Toolkit uses individual regions of each transparent sprite sheet for people, merch, boxes, bag and screen press. The three nine-panel posters each supply one illustration per story. The text and order cards are live game elements.
+Original artwork created with the built-in imagegen tool. The venue is a full-screen backdrop. UI Toolkit uses individual regions of each transparent sprite sheet for people, merch, individual bags and the screen press. The three nine-panel posters each supply one illustration per story. The text and order cards are live game elements.
 
 ## [road-stories-0.png](LastExit/Assets/Resources/LastExit/Art/road-stories-0.png)
 
@@ -39,3 +39,10 @@ The source for this edit was merch-customers.png.
 ## [merch-beanie.png](LastExit/Assets/Resources/LastExit/Art/merch-beanie.png)
 
 ImageGen created the fifth fan using the original four-customer sheet as a style reference. Each shift assigns up to five of the [15 illustrations](PLACEMAT_AND_PORTRAITS.md) without repeats. A fan keeps the same image and crop during selection, packing and handoff.
+
+
+## Merch and tour upgrades
+
+- [merch-stock.png](LastExit/Assets/Resources/LastExit/Art/merch-stock.png) contains the four stock piles. Each drag uses the matching single item from the goods sheet. Only the lower row of the older prop sheet is needed for the bags and shop sign.
+- [tour-parts.png](LastExit/Assets/Resources/LastExit/Art/tour-parts.png) holds six wheel designs, the stereo, the mobile press, spoilers and four independent decals.
+- [tour-racks.png](LastExit/Assets/Resources/LastExit/Art/tour-racks.png) supplies a different loaded carrier for each body. VehicleView measures every mounting point in the local pixels of the original vehicle. Replacing the van and wagon rack also replaces their original roof load.

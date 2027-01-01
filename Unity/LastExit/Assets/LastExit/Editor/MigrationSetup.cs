@@ -100,11 +100,13 @@ public sealed class LastExitAssetImporter : AssetPostprocessor
         importer.alphaIsTransparency = true;
         // These large sheets also appear in tiny lane portraits and placemat buttons.
         importer.mipmapEnabled = assetPath.Contains("/portraits/crew-") ||
-            assetPath.EndsWith("/map-pins.png") || assetPath.EndsWith("/map-legends.png");
+            assetPath.EndsWith("/tour-parts.png") || assetPath.EndsWith("/tour-racks.png") ||
+            assetPath.EndsWith("/merch-stock.png") || assetPath.EndsWith("/map-pins.png") || assetPath.EndsWith("/map-legends.png");
         importer.wrapMode = TextureWrapMode.Clamp;
         importer.filterMode = importer.mipmapEnabled ? FilterMode.Trilinear : FilterMode.Bilinear;
         importer.maxTextureSize = 2048;
-        if (assetPath.Contains("road-stories-") || assetPath.EndsWith("/fleet.png"))
+        if (assetPath.EndsWith("/tour-racks.png") || assetPath.EndsWith("/tour-parts.png") ||
+            assetPath.EndsWith("/merch-stock.png") || assetPath.Contains("road-stories-") || assetPath.EndsWith("/fleet.png"))
         {
             importer.npotScale = TextureImporterNPOTScale.None;
             importer.textureCompression = TextureImporterCompression.Uncompressed;

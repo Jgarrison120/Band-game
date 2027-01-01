@@ -73,7 +73,7 @@ namespace LastExit
             var run = new Tour { name = string.IsNullOrWhiteSpace(name) ? "Dead Air Club" : name.Trim().Substring(0, Math.Min(32, name.Trim().Length)),
                 country = country, vehicle = vehicle, mode = mode, contract = contract };
             run.capacity = Data.Vehicle(vehicle).seats;
-            if (vehicle == "van") Array.Fill(run.merch, 10);
+            Array.Fill(run.merch, Data.Vehicle(vehicle).StartingStock);
             if (mode == "normal")
                 run.crew.AddRange(new[] { Clone(player), Clone(bandmate) });
             else foreach (int id in Shuffle(Enumerable.Range(0, Data.members.Length)).Take(3))
@@ -128,8 +128,8 @@ namespace LastExit
                 (r.country == "CA" ? 3.45f : 3.05f) / 5) * 5;
             if (n.latitude != 0 && dest.latitude != 0) miles = TourPlanner.Miles(n, dest);
             float hours = (float)miles / Speed(r);
-            return new Trip { miles = miles, hours = hours, fatigue = hours >= 7 ? 2 : 1,
-                cost = Math.Max(1, Mathf.CeilToInt((float)miles / Mpg(r) * 3.45f) - (r.cargo.Contains("fuel") ? 35 : 0)) };
+            return new Trip { miles = miles, hours = hours, fatigue = hours >= 7 && r.vehicle != "rv" ? 2 : 1,
+                cost = Math.Max(1, Mathf.CeilToInt((float)miles / Mpg(r) * 3.45f * (r.vehicle == "hybrid" ? .8f : 1f)) - (r.cargo.Contains("fuel") ? 35 : 0)) };
         }
         public List<Goal> Goals(Tour r, int fuel = 0)
         {
@@ -147,6 +147,9 @@ namespace LastExit
             if (!CanTravel(r, id)) return false;
             var trip = TravelCost(r, r.nodes[id]); r.cash -= trip.cost; r.miles += trip.miles;
             r.cargo.Remove("fuel");
+            if (r.vehicle == "bus")
+                foreach (string idToPrint in new[] { "stickers", "shirts", "posters" })
+                    r.merch[Merch.Index(idToPrint)]++;
             foreach (var m in r.crew) m.stamina = Math.Max(0, m.stamina - trip.fatigue - (trip.hours >= 7 ? (int)Trait(m, g => g.longDrive) : 0));
             r.pos = id; r.path.Add(id); r.stockBought.Clear();
             r.phase = r.crew.Any(m => m.home == id) ? "homecoming" : "stop";

@@ -274,6 +274,7 @@ namespace LastExit
                 ride.AddToClassList("stub-ride"); flyer.Add(ride);
                 flyer.Add(Text(Data.Vehicle(Run.vehicle).name.ToUpperInvariant(), "stub-city"));
                 flyer.Add(Text($"{Rules.Mpg(Run)} MPG   /   {Rules.Speed(Run)} MPH   /   {Run.capacity} seats", "stub-data"));
+                flyer.Add(Text(Data.Vehicle(Run.vehicle).ability, "stub-data"));
                 flyer.Add(Button("Back to stop", RenderTour, true));
             }
             else
@@ -539,7 +540,7 @@ namespace LastExit
                 "Choose a country and book your contract. Pick a route on the placemat and follow connected stops. Drives cost fuel and stamina. Running out of cash ends the tour.",
                 "Win the Crowd in five rounds. Pick a group and play cards to meet the requests. Match sounds for extra hype. Win groups at 70% for better pay, fans or tips.",
                 "Members bring one song. Learn more from Detours and music stores. Match the venue’s preferred genres for better door pay and fans.",
-                "Get merch at The Press or Detours. Work the table after a show or on a merch Detour. Open boxes, drag items to the bag, then drag the bag to the fan.",
+                "Get merch at The Press or Detours. Work the table after a show or on a merch Detour. Drag items into each fan’s bag. Exact orders sell automatically. Click an empty pile to restock.",
                 "Styles stack their perks and drawbacks. A shared style gives In Sync. An equal split between two primary genres gives Genre Bender.",
                 "Complete your booking goals before the final stop. The booking desk offers warm-up shows and missing essentials. Beat the finale to retire or tour internationally forever.",
                 "The game checkpoints at tour stops, before and after Detours. A show or drive restarts from its last stop if you leave. Unity checkpoints are separate from the browser game."

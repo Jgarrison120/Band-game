@@ -6,7 +6,12 @@ using UnityEngine;
 
 namespace LastExit
 {
-    [Serializable] public sealed class VehicleData { public string id, name, perk; public int mpg, speed, trunk, seats; }
+    [Serializable] public sealed class VehicleData
+    {
+        public string id, name, perk, ability;
+        public int mpg, speed, trunk, seats;
+        public int StartingStock => trunk * 5 / 3;
+    }
     [Serializable] public sealed class PlaceData { public string city, region, abbr; public float x, y; }
     [Serializable] public sealed class LayerData { public PlaceData[] places; }
     [Serializable] public sealed class CountryData { public string id, name, ends, outline; public LayerData[] layers, extendedLayers; }
