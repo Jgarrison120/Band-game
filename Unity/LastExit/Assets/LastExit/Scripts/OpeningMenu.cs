@@ -14,6 +14,8 @@ namespace LastExit
         private readonly Image sky, door, front, rear;
         private readonly Button skip;
         private IVisualElementScheduledItem animation;
+        public System.Action<string, float> Sound;
+        private bool braked, slid;
         private float startTime = -1, distance, scale;
         public VisualElement Actions { get; } = new VisualElement { name = "opening-actions" };
 
@@ -125,6 +127,8 @@ namespace LastExit
             if (distance <= 0) return;
             if (startTime < 0) startTime = Time.realtimeSinceStartup;
             float elapsed = Time.realtimeSinceStartup - startTime;
+            if (!braked && elapsed >= .46f) { Sound?.Invoke("brakes", .48f); braked = true; }
+            if (!slid && elapsed >= SlideStart) { Sound?.Invoke("slide", .65f); slid = true; }
             if (elapsed >= SlideStart + SlideTime) Finish();
             else Pose(elapsed);
         }

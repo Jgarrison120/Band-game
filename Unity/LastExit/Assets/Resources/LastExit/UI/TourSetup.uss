@@ -23,7 +23,7 @@
     background-color: var(--ivory); color: var(--ink); border-color: var(--orange);
 }
 .booking-top, .booking-nav, .booking-lead, .booking-steps, .starter-genres, .country-row,
-.booking-figures, .contract-term, .route-caption { flex-direction: row; align-items: center; flex-shrink: 0; }
+.booking-figures, .contract-term { flex-direction: row; align-items: center; flex-shrink: 0; }
 .booking-top { height: 60px; padding-bottom: 12px; border-bottom-width: 2px; border-color: rgba(255, 220, 174, .46); }
 .booking-logo { width: 150px; height: 42px; flex-shrink: 0; }
 .booking-top > Button { margin-left: 12px; padding: 4px 16px; }
@@ -109,7 +109,7 @@
 .booking-sheet .genre-notes { font-size: 14px; margin-top: 8px; -unity-text-align: middle-center; }
 
 /* Contact sheet and printed artist passes. */
-.character-editor, .pass-row, .route-layout { flex-direction: row; }
+.character-editor, .pass-row { flex-direction: row; }
 .portrait-gallery {
     width: 56%; margin-right: 2%; flex-direction: row; flex-wrap: wrap;
     justify-content: center; align-content: center;
@@ -163,20 +163,24 @@
 .vehicle-card .vehicle-perk { height: 40px; font-size: 14px; }
 .vehicle-card .booking-figures { margin: 5px 0; padding: 3px 0; }
 
-/* Route tickets use the same ink as their lines on the placemat. */
-.route-layout .map-frame { flex-grow: 1; flex-basis: 0; min-width: 0; margin: 3px 14px 3px 0; background-color: transparent; }
-.route-layout .paper-state { margin-left: -16px; font-size: 10px; }
-.route-choices { width: 34%; min-width: 325px; }
-.booking-sheet Button.route-choice {
-    flex-grow: 1; flex-basis: 0; padding: 9px 24px; margin: 2px 0;
-    -unity-text-align: middle-left;
+/* The tickets unroll with the diner map. */
+.route-choices { position: absolute; bottom: 3%; left: 2%; right: 2%; height: 82px; flex-direction: row; }
+.placemat-board Button.route-choice {
+    flex-direction: row; align-items: center; justify-content: flex-start; flex-grow: 1; flex-basis: 0;
+    padding: 5px 12px; margin: 0 5px; color: rgb(87, 41, 28); background-color: rgba(255, 237, 199, .65);
+    border-radius: 0; border-width: 1px; border-top-width: 4px; border-color: rgba(119, 52, 32, .6);
 }
-.booking-sheet Button.route-choice.selected { -unity-background-image-tint-color: rgb(255, 163, 92); rotate: -1deg; }
-.route-caption .route-code { width: 38px; height: 31px; margin-right: 11px; color: var(--ivory); -unity-text-align: middle-center; }
-.route-title { font-size: 19px; -unity-font-style: bold-and-italic; flex-grow: 1; }
-.route-star { font-size: 23px; }
-.route-choice .route-stops { font-size: 16px; margin: 8px 0 4px; }
-.route-copy { font-size: 14px; -unity-font-style: normal; }
+.placemat-board Button.route-choice:hover, .placemat-board Button.route-choice:focus {
+    background-color: rgb(255, 246, 222); border-color: rgb(100, 40, 26); border-top-width: 4px;
+}
+.route-code { width: 42px; height: 42px; margin-right: 12px; font-size: 20px; color: rgb(255, 244, 210); -unity-font-style: bold-and-italic; -unity-text-align: middle-center; }
+.route-info { flex-grow: 1; flex-shrink: 1; }
+.route-title { font-size: 17px; -unity-font-style: bold-and-italic; -unity-text-align: middle-left; }
+.route-copy { font-size: 13px; -unity-font-style: normal; -unity-text-align: middle-left; }
+.compact .route-choices { height: 70px; bottom: 2%; }
+.compact .route-title { font-size: 14px; }
+.compact .route-copy { font-size: 12px; }
+.compact .route-code { width: 30px; height: 36px; margin-right: 6px; font-size: 16px; }
 .contract-card .contract-reward {
     font-size: 28px; letter-spacing: 1px; color: var(--rust); -unity-font-style: bold-and-italic;
     -unity-text-align: middle-center;
@@ -223,3 +227,16 @@
 .compact .contract-reward { font-size: 22px; }
 .compact .booking-sheet Button.country-choice { padding: 5px; margin-bottom: 5px; }
 .compact .booking-sheet .vehicle-photo { height: 30%; }
+
+.fleet-grid { flex-grow: 1; flex-basis: 0; flex-direction: row; flex-wrap: wrap; }
+.booking-sheet .fleet-grid Button.vehicle-card { width: 32%; height: 47%; margin: .45%; padding: 8px 14px; flex-direction: row; align-items: center; }
+.booking-sheet .fleet-grid Button.vehicle-card:disabled { opacity: .88; }
+.vehicle-preview { width: 40%; height: 85%; margin-right: 3%; }
+.vehicle-info { width: 56%; }
+.booking-sheet .vehicle-title { font-size: 16px; -unity-font-style: bold-and-italic; }
+.booking-sheet .vehicle-stats { font-size: 13px; -unity-font-style: normal; margin-top: 3px; }
+.booking-sheet .vehicle-info .booking-mark { font-size: 12px; height: 23px; margin-top: 6px; }
+.compact .booking-sheet .fleet-grid Button.vehicle-card { padding: 4px 9px; }
+.compact .booking-sheet .vehicle-stats { font-size: 12px; }
+
+.route-finish { position: absolute; width: 30px; height: 30px; margin-left: -15px; margin-top: -15px; border-radius: 15px; border-width: 2px; border-color: rgb(255, 235, 199); color: rgb(255, 245, 213); font-size: 13px; -unity-font-style: bold; -unity-text-align: middle-center; }

@@ -11,7 +11,7 @@ namespace LastExit
         private readonly Image[] shoulder, road;
         private readonly float width, height, radius;
 
-        public Highway(string ride, Stop from, Stop to, Trip trip)
+        public Highway(string ride, Stop from, Stop to, Trip trip, System.Collections.Generic.List<string> mods = null)
         {
             AddToClassList("hero");
             var desert = Resources.Load<Texture2D>("LastExit/Art/opening-desert");
@@ -36,14 +36,9 @@ namespace LastExit
             shoulder = Layer("shoulder", 743, 805, .03f, .94f);
             road = Layer("asphalt", 803, 941, 0, 1);
 
-            bool van = ride == "van", bus = ride == "bus";
-            var art = Resources.Load<Texture2D>("LastExit/Art/" + (van ? "opening-van" : "tour-rides"));
-            // Pixel coordinates on the separate van illustration and the two-row wagon / bus sheet.
-            float top = bus ? 521 : 0;
-            width = van ? 2172 : 1536;
-            height = van ? 724 : bus ? 503 : 521;
-            float atlasHeight = van ? 724 : 1024;
-            radius = van ? 101 : 88;
+            var view = new VehicleView(ride, mods);
+            width = view.Width; height = view.Height; radius = view.Radius;
+            front = view.Front; rear = view.Rear;
             vehicle.style.position = Position.Absolute;
             vehicle.style.width = width; vehicle.style.height = height;
             vehicle.style.transformOrigin = new TransformOrigin(0, 0);
@@ -52,29 +47,7 @@ namespace LastExit
             shadow.AddToClassList("van-shadow");
             vehicle.Add(shadow);
             body.StretchToParentSize(); vehicle.Add(body);
-            var paint = Picture(art, new Rect(0, 1 - (top + height) / atlasHeight, 1, height / atlasHeight));
-            paint.StretchToParentSize(); body.Add(paint);
-
-            Image Rim(float x, float y)
-            {
-                float half = van ? 69 : 57;
-                var rim = Picture(art, new Rect((x - half) / width, 1 - (y + half) / atlasHeight,
-                    2 * half / width, 2 * half / atlasHeight));
-                rim.style.left = x - half; rim.style.top = y - top - half;
-                rim.style.width = rim.style.height = 2 * half;
-                // A dab of paint on each hub makes rotation visible on the nearly symmetric whitewalls.
-                var mark = new VisualElement { pickingMode = PickingMode.Ignore };
-                mark.style.position = Position.Absolute;
-                mark.style.top = half * .15f; mark.style.left = half * .91f;
-                mark.style.height = half * .46f; mark.style.width = half * .18f;
-                mark.style.backgroundColor = new Color(.98f, .4f, .13f, .92f);
-                rim.Add(mark);
-                body.Add(rim);
-                return rim;
-            }
-            front = van ? Rim(480, 623) : bus ? Rim(268, 931) : Rim(328, 428);
-            rear = van ? Rim(1623, 623) : bus ? Rim(1140, 931) : Rim(1081, 428);
-            front.name = "front-rim"; rear.name = "rear-rim";
+            view.StretchToParentSize(); body.Add(view);
 
             var sign = new VisualElement();
             sign.AddToClassList("drive-sign");

@@ -16,6 +16,25 @@ namespace LastExit
                 desired[i] = positions[i] = project(stops[i]);
                 radii[i] = next.Contains(stops[i].id) ? 25 : stops[i].id == current ? 23 : 18;
             }
+            // Open each fork across the direction of travel, including two venues in one city.
+            // Keep the city coordinates for distance calculations and the route preview.
+            if (count > 1 && stops[count - 1].depth > 0)
+            {
+                Vector2 first = desired[0], last = desired[count - 1];
+                Vector2 across = Vector2.Perpendicular(last - first).normalized;
+                for (int i = 1; i < count - 1; i++)
+                {
+                    Vector2 aim = Vector2.Lerp(first, last, (float)stops[i].depth / stops[count - 1].depth);
+                    desired[i] = positions[i] = Vector2.Lerp(desired[i], aim, .35f);
+                    if (stops[i].depth != stops[i - 1].depth) continue;
+                    Vector2 delta = desired[i] - desired[i - 1];
+                    Vector2 middle = (desired[i] + desired[i - 1]) * .5f;
+                    float offset = Vector2.Dot(delta, across);
+                    Vector2 side = across * Mathf.Sign(offset) * Mathf.Clamp(Mathf.Abs(offset) * .5f, 35, 55);
+                    desired[i - 1] = positions[i - 1] = middle - side;
+                    desired[i] = positions[i] = middle + side;
+                }
+            }
             for (int iteration = 0; iteration < 140; iteration++)
             {
                 for (int i = 0; i < count; i++)

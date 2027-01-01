@@ -1,4 +1,4 @@
-# Road events and merch table
+# Detours and merch table
 
 Original artwork created with the built-in imagegen tool. The venue is a full-screen backdrop. UI Toolkit uses individual regions of each transparent sprite sheet for people, merch, boxes, bag and screen press. The three nine-panel posters each supply one illustration per story. The text and order cards are live game elements.
 
@@ -35,3 +35,7 @@ Original artwork created with the built-in imagegen tool. The venue is a full-sc
 The source for this edit was merch-customers.png.
 
 > Edit the four original illustrated adult punk customer sprites on this TRANSPARENT 2 x 2 sprite sheet. Keep the exact same people, poses facing us, existing shirt prints, hairstyles and colors, waist-up framing, layout in four equal quadrants, matching size and background transparency. Change ONLY facial expressions to VERY clearly annoyed and impatient with bad service: brows tilted down toward noses, scowling, mouths turned downward, frowns or angry gritted teeth, no smiles. These new facial expressions need to read at 200px. Retain the early 2000s three spot ink punk show screenprint shading, fine details, fine warm ivory cutout outlines. Each of four figures entirely inside its own quadrant and separated with transparent space. No text or extra symbols.
+
+## [merch-beanie.png](LastExit/Assets/Resources/LastExit/Art/merch-beanie.png)
+
+ImageGen created the fifth fan using the original four-customer sheet as a style reference. Each shift assigns up to five of the [15 illustrations](PLACEMAT_AND_PORTRAITS.md) without repeats. A fan keeps the same image and crop during selection, packing and handoff.

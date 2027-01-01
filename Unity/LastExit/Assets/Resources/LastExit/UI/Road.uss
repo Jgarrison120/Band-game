@@ -1,7 +1,7 @@
 /* Road stories use the stop HUD and a different panel from a tour poster at each stop. */
 .road-page { --accent: rgb(255, 126, 54); background-color: rgb(20, 16, 17); padding: 0; }
 .shop-mode .screen .road-page { padding: 0; }
-.road-picture { position: absolute; bottom: 0; left: -10%; width: 94%; height: 92%; }
+.road-picture { position: absolute; top: 17%; left: 3%; width: 44%; height: 72%; rotate: -2deg; }
 .road-page .shop-header { padding: 8px 5%; background-color: rgba(15, 13, 13, .94); }
 .road-work { flex-grow: 1; align-items: flex-end; justify-content: center; }
 .road-note { width: 48%; height: 91%; margin-right: 3%; padding: 3% 3.5%; justify-content: center; }
@@ -19,7 +19,7 @@
 .road-choices .chip { color: var(--ink); -unity-font-style: bold; }
 .road-choices Button.primary { background-color: rgb(172, 50, 19); border-color: var(--ink); }
 .road-choices Button:disabled { opacity: 1; color: rgb(81, 61, 49); background-color: rgb(224, 196, 153); border-color: rgb(132, 110, 80); }
-.road-recruit .road-picture { left: -10%; width: 74%; }
+.road-recruit .road-picture { left: 2%; width: 29%; }
 .road-recruit .road-note { width: 65%; padding: 2%; background-color: rgba(20, 17, 17, .97); border-left-width: 4px; border-color: var(--accent); }
 .road-recruit .road-town { color: var(--accent); }
 .road-recruit .road-title { margin-bottom: 3px; padding: 0; border-width: 0; }
@@ -53,25 +53,33 @@
 .shift-title { font-size: 24px; color: var(--orange); -unity-font-style: bold-and-italic; }
 .shift-till { font-size: 16px; -unity-font-style: bold; }
 .counter-actions { right: 2%; }
-.customer { position: absolute; left: 33%; width: 34%; top: 16.5%; height: 41.5%; }
-.order-card {
-    position: absolute; left: 33%; width: 34%; height: 15%; top: 1%;
-    padding: 4px 2%; justify-content: center;
+.fan-line { position: absolute; top: 13%; height: 45%; left: 1%; right: 1%; flex-direction: row; justify-content: center; }
+.counter .fan-line Button.fan-spot {
+    position: absolute; top: 0; width: 20%; height: 100%; padding: 0 4px; margin: 0; border-width: 0; background-color: transparent;
+    flex-direction: column; align-items: center; justify-content: flex-end; color: var(--ink);
 }
-.ticket { font-size: 21px; -unity-font-style: bold-and-italic; }
-.order-card .patience-text { font-size: 15px; margin: 3px 0; -unity-font-style: bold; }
-.patience { height: 8px; background-color: rgb(79, 52, 37); }
+.fan-spot.slide { transition-property: right; transition-duration: 260ms; transition-timing-function: ease-out; }
+.customer { flex-grow: 1; flex-basis: 0; min-height: 0; width: 100%; -unity-background-scale-mode: scale-to-fit; }
+.order-card { width: 100%; height: 24%; padding: 3px 6%; justify-content: center; border-width: 3px; border-color: transparent; }
+.fan-spot.serving .order-card { border-color: var(--orange); }
+.fan-spot.matched .order-card { border-color: var(--teal); -unity-background-image-tint-color: rgb(164, 255, 217); }
+.fan-spot:hover .order-card, .fan-spot:focus .order-card, .fan-spot.drop-here .order-card { border-color: white; }
+.fan-spot.drop-here .customer { background-color: rgba(75, 243, 211, .18); }
+.ticket { font-size: 16px; -unity-font-style: bold-and-italic; }
+.order-card .patience-text { font-size: 14px; margin: 2px 0; -unity-font-style: bold; }
+.patience { height: 5px; background-color: rgb(79, 52, 37); }
 .patience-fill { height: 100%; background-color: rgb(0, 126, 109); }
 .patience-fill.urgent { background-color: rgb(214, 46, 24); }
 .bag-card {
-    position: absolute; width: 23%; right: 3%; bottom: 44%; padding: 10px 14px;
-    background-color: rgba(19, 15, 17, .95); border-width: 2px; border-color: var(--paper);
+    position: absolute; width: 44%; left: 30%; top: 1.5%; height: 10.5%; padding: 2px 5px;
+    background-color: rgba(19, 15, 17, .96); border-width: 1px; border-color: var(--paper);
+    flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: center;
 }
-.bag-heading { -unity-font-style: bold-and-italic; font-size: 18px; color: var(--teal); }
+.bag-heading { width: 100%; -unity-font-style: bold-and-italic; font-size: 16px; color: var(--teal); }
 .bag-card.wrong-item { border-color: rgb(255, 94, 64); }
 .wrong-item .bag-heading { color: rgb(255, 119, 79); }
-.bag-card .bag-hint { margin-top: 6px; }
-.bag-card Button { margin: 4px 0 0; min-height: 26px; padding: 3px 0; border-width: 0; background-color: rgb(65, 48, 34); }
+.bag-card .bag-hint { font-size: 13px; }
+.bag-card Button { margin: 2px; min-height: 25px; padding: 1px 5px; font-size: 13px; border-width: 0; background-color: rgb(65, 48, 34); }
 .bag-target { position: absolute; width: 23%; right: 3%; top: 59%; height: 34%; }
 .bag-image { width: 100%; height: 100%; }
 .bag-ready { border-bottom-width: 4px; border-color: var(--teal); }
@@ -102,10 +110,13 @@
 .counter .shift-feedback.angry { background-color: rgb(150, 42, 20); color: var(--paper); }
 .merch-inventory { height: 16%; }
 .merch-icon { width: 65px; height: 95%; margin-right: 12px; }
-.compact .ticket { font-size: 17px; }
+.compact .ticket { font-size: 13px; }
+.compact .order-card .patience-text { font-size: 12px; }
+.compact .shift-till { font-size: 13px; }
+.compact .shift-board { padding: 4px 9px; }
 .compact .shift-title { font-size: 19px; }
 .compact .counter .shift-feedback, .compact .counter .item-stamp { font-size: 14px; }
-.compact .bag-card { padding: 5px 8px; }
+.compact .bag-card { padding: 1px 3px; }
 .compact .bag-card Button { min-height: 23px; font-size: 13px; }
 
 .drive-sign { position: absolute; left: 6%; top: 9%; width: 62%; align-items: flex-start; rotate: -2deg; }

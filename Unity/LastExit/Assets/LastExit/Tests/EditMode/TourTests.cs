@@ -18,7 +18,7 @@ public sealed class TourTests
     {
         var tour = Fresh();
         Assert.That(tour.crew.Count, Is.EqualTo(2));
-        Assert.That(tour.capacity, Is.EqualTo(3));
+        Assert.That(tour.capacity, Is.EqualTo(4));
         Assert.That(tour.tracks.Count, Is.EqualTo(2));
         Assert.That(tour.cards, Is.EquivalentTo(new[] { "ballad" }));
         Assert.That(tour.crew.Count(m => m.isPlayer), Is.EqualTo(1));
@@ -102,7 +102,7 @@ public sealed class TourTests
     {
         var source = Fresh();
         source.pos = source.nodes.First(n => n.type == "show").id;
-        source.phase = "stop"; source.crew[1].role = "Drums";
+        source.phase = "stop"; source.crew[1] = rules.Member(3, "rock");
         for (int seed = 0; seed < 100; seed++)
         {
             var tour = JsonUtility.FromJson<Tour>(JsonUtility.ToJson(source));
@@ -226,6 +226,9 @@ public sealed class TourTests
         Assert.That(rules.CanTravel(tour, id), Is.True);
         tour.cash--; Assert.That(rules.CanTravel(tour, id), Is.False);
         tour.cash++; tour.fans--; Assert.That(rules.CanTravel(tour, id), Is.False);
+        Assert.That(rules.MissFinale(tour, id));
+        Assert.That(tour.phase, Is.EqualTo("lost"));
+        Assert.That(tour.resultBody, Does.Contain("Fans this leg"));
     }
     [Test] public void ExtraStyleStacksOnceAndCanCreateSharedChemistry()
     {
@@ -268,7 +271,11 @@ public sealed class TourTests
                     starts.Add(route.nodes[0].city);
                     Assert.That(route.stops, Is.InRange(10, 15)); Assert.That(route.nodes.Last().depth, Is.EqualTo(route.stops));
                     Assert.That(route.nodes.Count(n => n.type == "final"), Is.EqualTo(1));
-                    Assert.That(route.nodes.GroupBy(n => n.depth).Count(g => g.Count() > 1), Is.LessThanOrEqualTo(3));
+                    var forks = route.nodes.GroupBy(n => n.depth).Where(g => g.Count() > 1).ToList();
+                    Assert.That(forks.Count, Is.GreaterThanOrEqualTo(5));
+                    Assert.That(forks.All(g => g.Key >= 2 && g.Key <= route.stops - 2));
+                    Assert.That(forks.All(g => g.Select(n => n.type).Distinct().Count() == g.Count()));
+                    Assert.That(route.nodes.Skip(1).All(n => route.nodes.Any(from => from.links.Contains(n.id))));
                     Assert.That(route.nodes[0].type, Is.EqualTo("start"));
                     foreach (var node in route.nodes)
                     {
@@ -330,7 +337,7 @@ public sealed class TourTests
         Assert.That(MerchShift.Matches(new[] { 0, 3, 0, 1 }, new[] { 1, 0, 0, 1 }, new[] { 0, 3, 0, 1 }));
         var tour = Fresh();
         tour.pos = tour.nodes.First(n => n.type == "show").id;
-        tour.phase = "stop";
+        tour.phase = "result"; tour.recap = new ShowRecap { crowd = 50, hits = 1, notes = 2 };
         tour.merch = new[] { 1, 3, 0, 0 };
         var shift = new MerchShift(tour, 35);
         shift.Next();
@@ -350,7 +357,8 @@ public sealed class TourTests
         var node = tour.nodes.First(n => n.type == "show");
         tour.pos = node.id; tour.phase = "stop";
         Assert.That(Merch.CanOpen(tour, node), Is.False);
-        tour.merch[1] = 9;
+        tour.phase = "result"; tour.recap = new ShowRecap { crowd = 50, hits = 1, notes = 2 };
+        tour.merch = new[] { 0, 9, 0, 0 };
         var shift = new MerchShift(tour, 72);
         shift.Next();
         Assert.That(shift.Pack(1), Is.False);
@@ -358,11 +366,11 @@ public sealed class TourTests
         Assert.That(shift.HandOver(), Is.False);
         Assert.That(shift.Seconds, Is.EqualTo(MerchShift.Patience - 5));
         shift.Remove(1); Assert.That(shift.HandOver());
-        shift.Next(); shift.Pack(1); shift.Tick(26);
+        shift.Tick(1); shift.Next(); shift.Pack(1); shift.Tick(shift.Seconds + 1);
         Assert.That(shift.Lost, Is.EqualTo(1)); Assert.That(shift.Bag.Sum(), Is.Zero);
         Assert.That(shift.Stock[1], Is.EqualTo(8));
         shift.Next();
-        Assert.That(shift.HasShortage);
+        shift.Order[1] = 0; shift.Order[0] = 1; Assert.That(shift.HasShortage);
         for (int i = 0; i < Merch.Value(shift.Order) / 5; i++)
         {
             if (shift.Table[1] == 0) shift.Restock(1);
@@ -371,7 +379,7 @@ public sealed class TourTests
         Assert.That(shift.HandOver());
         Assert.That(tour.cash, Is.EqualTo(350)); Assert.That(tour.merch[1], Is.EqualTo(9));
         Assert.That(shift.Settle(tour)); Assert.That(shift.Settle(tour), Is.False);
-        Assert.That(tour.phase, Is.EqualTo("stop"));
+        Assert.That(tour.phase, Is.EqualTo("result"));
         Assert.That(tour.cash, Is.EqualTo(350 + shift.Revenue));
         Assert.That(tour.merch[1], Is.EqualTo(8 - Merch.Value(shift.Order) / 5));
         Assert.That(Merch.CanOpen(tour, node), Is.False);
@@ -389,7 +397,7 @@ public sealed class TourTests
             Assert.That(rules.Buy(tour, item.id));
             Assert.That(rules.Buy(tour, item.id, 10));
             Assert.That(rules.Buy(tour, item.id, 10));
-            Assert.That(tour.merch[Merch.Index(item.id)], Is.EqualTo(21));
+            Assert.That(tour.merch[Merch.Index(item.id)], Is.EqualTo(31));
         }
         Assert.That(tour.cash, Is.EqualTo(67));
         Assert.That(rules.Buy(tour, "shirts", 10), Is.False);
@@ -476,5 +484,169 @@ public sealed class TourTests
             Assert.That(track.beats.Length, Is.GreaterThan(25));
             Assert.That(track.beats.SequenceEqual(track.beats.OrderBy(t => t)));
         }
+    }
+
+    [Test] public void VanStockFivePacksAndRackSaveTogether()
+    {
+        var tour = Fresh();
+        Assert.That(data.vehicles.Length, Is.EqualTo(6));
+        Assert.That(tour.merch, Is.EqualTo(new[] {10,10,10,10}));
+        Assert.That(rules.Mpg(tour), Is.EqualTo(30));
+        Assert.That(rules.Cargo(tour), Is.EqualTo(6));
+        tour.pos = tour.nodes.First(n => n.shop == "press").id;
+        tour.phase = "stop";
+        Assert.That(rules.Buy(tour, "records", 5));
+        Assert.That(tour.merch[0], Is.EqualTo(15));
+        Assert.That(tour.cash, Is.EqualTo(315));
+        Assert.That(Garage.Install(tour, "rack"));
+        Assert.That(Garage.Install(tour, "rack"), Is.False);
+        Assert.That(Garage.Install(tour, "wheels"));
+        var loaded = JsonUtility.FromJson<Tour>(JsonUtility.ToJson(tour));
+        Checkpoint.UpgradeMembers(loaded);
+        Assert.That(rules.Cargo(loaded), Is.EqualTo(9));
+        Assert.That(rules.Mpg(loaded), Is.EqualTo(33));
+        Assert.That(loaded.merch, Is.EqualTo(tour.merch));
+    }
+
+    [Test] public void WalkInsKeepTheShiftOpenAndUseTheWholePortraitPool()
+    {
+        var tour = Fresh();
+        tour.pos = tour.nodes.First(n => n.type == "event").id;
+        tour.nodes[tour.pos].encounter = "merch";
+        tour.phase = "stop";
+        var faces = new System.Collections.Generic.HashSet<int>();
+        var gaps = new System.Collections.Generic.HashSet<float>();
+        for (int seed = 0; seed < 40; seed++)
+        {
+            var shift = new MerchShift(tour, seed);
+            shift.Next();
+            shift.Tick(1.5f);
+            Assert.That(shift.Line.Count, Is.EqualTo(1));
+            shift.Tick(2);
+            Assert.That(shift.Line.Count, Is.EqualTo(2));
+            gaps.Add(shift.Line[1].seconds - shift.Line[0].seconds);
+            shift.Tick(11);
+            foreach (var fan in shift.Line) faces.Add(fan.portrait);
+            shift.Tick(60);
+            Assert.That(shift.Finished && shift.Lost == 5);
+        }
+        Assert.That(faces.Count, Is.EqualTo(15));
+        Assert.That(gaps.Count, Is.GreaterThan(5));
+        var fast = new MerchShift(tour, 12);
+        fast.Next();
+        int item = System.Array.IndexOf(fast.Order, 1);
+        fast.Restock(item); fast.Pack(item);
+        Assert.That(fast.HandOver());
+        Assert.That(fast.Line.Count, Is.Zero);
+        Assert.That(fast.Finished, Is.False);
+        fast.Tick(.8f); fast.Next();
+        Assert.That(fast.Waiting);
+    }
+
+    [Test] public void FiveFansKeepSeparateClocksAndShowQualityAffectsTheTill()
+    {
+        var tour = Fresh();
+        tour.pos = tour.nodes.First(n => n.type == "show").id;
+        tour.phase = "result";
+        tour.recap = new ShowRecap { notes = 40, hits = 0, crowd = 0, pay = -30 };
+        var bad = new MerchShift(tour, 10);
+        bad.Next();
+        Assert.That(bad.Line.Count, Is.EqualTo(1));
+        var first = bad.Active;
+        bad.Tick(14);
+        Assert.That(bad.Line.Count, Is.EqualTo(5));
+        Assert.That(bad.Line.Select(f => f.portrait).Distinct().Count(), Is.EqualTo(5));
+        Assert.That(first.seconds, Is.EqualTo(bad.Limit - 14));
+        Assert.That(bad.Line[1].seconds, Is.GreaterThan(first.seconds));
+        Assert.That(bad.Select(bad.Line[2]));
+        float seconds = bad.Seconds;
+        bad.HandOver();
+        Assert.That(bad.Seconds, Is.EqualTo(seconds - 5));
+        Assert.That(first.seconds, Is.EqualTo(bad.Limit - 14));
+        bad.Tick(first.seconds);
+        Assert.That(bad.Line.Contains(first), Is.False);
+        bad.Next();
+        Assert.That(bad.Waiting);
+        tour.recap = new ShowRecap { notes = 40, hits = 40, crowd = 100, pay = 120 };
+        int tips = 0;
+        for (int seed = 0; seed < 20; seed++)
+        {
+            var good = new MerchShift(tour, seed);
+            Assert.That(good.Limit, Is.GreaterThan(bad.Limit));
+            Assert.That(good.Discount, Is.LessThan(bad.Discount));
+            Assert.That(good.TipChance, Is.GreaterThan(bad.TipChance));
+            good.Next();
+            int i = System.Array.IndexOf(good.Order, 1);
+            good.Restock(i); good.Pack(i);
+            Assert.That(good.HandOver());
+            Assert.That(good.Revenue, Is.EqualTo(Merch.Goods[i].value + good.Tips));
+            tips += good.Tips;
+        }
+        Assert.That(tips, Is.GreaterThan(0));
+    }
+
+    [Test] public void BreakageSparePartsLessonsAndLegacySavesRespectRoles()
+    {
+        var tour = Fresh(); var player = tour.crew[0];
+        var bass = player.equipped;
+        bass.condition = 1;
+        tour.pos = tour.nodes.First(n => n.type == "show").id; tour.phase = "stop";
+        Assert.That(rules.Settle(tour, 88, 32, 40, tour.tracks[0]));
+        Assert.That(tour.Performers.Contains(player), Is.False);
+        Assert.That(tour.recap.damage, Does.Contain("snapped a string"));
+        var loaded = JsonUtility.FromJson<Tour>(JsonUtility.ToJson(tour)); Checkpoint.UpgradeMembers(loaded);
+        Assert.That(loaded.crew[0].Ready, Is.False);
+        tour.cargo.Add("repair"); int cash = tour.cash;
+        Assert.That(rules.Service(tour, bass, false));
+        Assert.That(tour.cash, Is.EqualTo(cash)); Assert.That(player.Ready);
+        Assert.That(tour.cargo, Does.Not.Contain("repair"));
+        var stop = tour.nodes.First(n => n.type == "event");
+        tour.recap = null; tour.pos = stop.id; tour.phase = "stop"; stop.encounter = "demo";
+        var lesson = rules.Event(tour).choices.First(c => c.id.StartsWith("train-0-"));
+        string role = lesson.id.Split('-')[2];
+        Assert.That(rules.BuySpare(tour, role));
+        Assert.That(rules.Equip(tour, player, tour.spares[0]), Is.False);
+        Assert.That(rules.Choose(tour, lesson.id));
+        Assert.That(rules.Equip(tour, player, tour.spares[0]));
+        Assert.That(player.role, Is.EqualTo(role)); Assert.That(tour.spares, Does.Contain(bass));
+        player.learned = null; player.equipped = null; tour.mods = null; tour.spares = null;
+        Checkpoint.UpgradeMembers(tour);
+        Assert.That(player.Ready); Assert.That(player.equipped.role, Is.EqualTo(role));
+    }
+
+    [Test] public void SpareAutomaticallyReplacesBrokenGearAndLegendsEarnTheirBonuses()
+    {
+        var tour = Fresh();
+        tour.phase = "stop"; tour.pos = tour.nodes.First(n => n.type == "show").id;
+        var spare = new InstrumentItem { role = "Bass", condition = 99, tune = 50, look = 50 };
+        tour.spares.Add(spare); tour.crew[0].equipped.condition = 1;
+        var control = JsonUtility.FromJson<Tour>(JsonUtility.ToJson(tour));
+        tour.crew[0].legend = "closer"; tour.crew[1].legend = "draw";
+        Assert.That(rules.Settle(tour, 95, 40, 40, tour.tracks[0]));
+        Assert.That(rules.Settle(control, 95, 40, 40, control.tracks[0]));
+        Assert.That(tour.crew[0].equipped, Is.SameAs(spare));
+        Assert.That(tour.spares.Single().condition, Is.Zero);
+        Assert.That(tour.recap.pay, Is.GreaterThan(control.recap.pay));
+        Assert.That(tour.recap.fans, Is.GreaterThan(control.recap.fans));
+    }
+
+    [Test] public void DifficultyRespectsTheRecordedChartAndTimingSticker()
+    {
+        var tour = Fresh("starter"); var track = rules.Selected(tour);
+        tour.pos = tour.nodes.First(n => n.type == "show").id;
+        rules.Current(tour).dislikes.Clear();
+        var easy = new RhythmSession(rules, tour, track, false);
+        tour.crew[0].styles.Clear(); tour.crew[0].styles.Add("folk");
+        int clash = RhythmSession.Level(tour, track);
+        Assert.That(clash, Is.GreaterThan(easy.Difficulty));
+        tour.pos = tour.nodes.Last().id;
+        var hard = new RhythmSession(rules, tour, track, false);
+        Assert.That(hard.Difficulty, Is.GreaterThan(clash));
+        Assert.That(hard.Notes.Count, Is.GreaterThan(easy.Notes.Count));
+        Assert.That(hard.Notes.All(n => track.beats.Contains(n.time)));
+        Assert.That(hard.Window(0, 0), Is.LessThan(easy.Window(0, 0)));
+        Assert.That(Garage.Install(tour, "beat"));
+        var helped = new RhythmSession(rules, tour, track, false);
+        Assert.That(helped.Window(0, 0), Is.GreaterThan(hard.Window(0, 0)));
     }
 }

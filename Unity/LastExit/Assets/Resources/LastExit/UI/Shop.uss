@@ -167,3 +167,56 @@
 .compact .mart-shelf .shop-item { padding: 12px 2.5%; }
 .compact .mart-barcode { height: 15px; }
 .compact .mart-strip { padding: 6px; }
+
+/* Laminated crew pass and black flight case. */
+.green-room .pass-stub { width: 27%; margin-right: 3%; padding: 3% 2%; align-items: center; rotate: -2deg; }
+.pass-stub .stub-code { font-size: 13px; letter-spacing: 1px; background-color: var(--ink); color: var(--cream); padding: 6px 9px; }
+.pass-stub .stub-title { font-size: 28px; color: rgb(150, 42, 17); -unity-font-style: bold-and-italic; margin: 16px 0; }
+.stub-ride { flex-grow: 1; flex-basis: 0; width: 100%; min-height: 0; }
+.stub-city { font-size: 23px; -unity-font-style: bold-and-italic; -unity-text-align: middle-center; }
+.stub-data { font-size: 14px; margin: 5px 0 12px; -unity-text-align: middle-center; }
+.pass-stub Button { width: 88%; }
+.road-case { flex-grow: 1; flex-basis: 0; min-width: 0; border-color: rgb(138, 117, 91); border-width: 3px; padding: 1.5% 2%; background-color: rgba(25, 21, 20, .97); }
+.road-case .actions > Button { min-width: 0; margin: 2px; padding: 6px 9px; font-size: 13px; }
+.road-case Button { border-radius: 0; background-color: rgb(49, 40, 34); border-color: rgb(141, 116, 89); }
+.road-case Button.primary, .road-case Button:hover { background-color: rgb(255, 108, 46); color: var(--ink); }
+.road-case .roster-card { height: 116px; padding: 6px; border-left-width: 4px; border-left-color: var(--accent); }
+.road-case .roster-card.main-character { border-left-color: rgb(255, 108, 46); }
+.road-case .roster-card:hover { background-color: rgb(90, 51, 32); color: var(--cream); }
+.road-case .roster-card .portrait { height: 84px; width: 64px; }
+.road-case .case-title { font-size: 24px; margin: 12px 0 7px; color: var(--accent); -unity-font-style: bold-and-italic; }
+.road-case .card-title { font-size: 17px; margin: 3px 0; }
+.road-case .section-title { flex-grow: 0; color: var(--accent); -unity-font-style: bold-and-italic; }
+.road-case .work-list { flex-direction: row; flex-wrap: wrap; margin-top: 12px; }
+.road-case .work-list Button { width: 48%; min-height: 56px; }
+.road-case .work-list Button:disabled { color: var(--accent); opacity: .75; }
+.road-case .set-passes { margin: 12px 0; }
+.set-pass { width: 16%; align-items: center; }
+.set-pass .portrait { height: 76px; width: 58px; }
+.set-pass .chip { margin: 3px 0; }
+.compact .road-case .actions > Button { padding: 4px 6px; font-size: 12px; min-height: 30px; }
+.compact .road-case .case-title { margin: 4px 0; font-size: 19px; }
+.compact .road-case .roster-card { height: 98px; }
+.compact .pass-stub .stub-title { font-size: 22px; }
+.compact .road-case .set-passes { margin: 3px 0; }
+.compact .set-pass .portrait { height: 49px; width: 39px; }
+.shop-press .shop-tag Button { width: 94px; padding: 3px; font-size: 14px; }
+.compact .shop-press .shop-tag Button { width: 78px; font-size: 12px; }
+
+.green-room .road-case .actions { margin: 6px 0; }
+.green-room .road-case .case-title { margin: 12px 0; }
+.green-room .road-case .roster-grid { align-content: flex-start; margin-top: 20px; }
+.green-room .road-case .roster-card { margin: 4px; }
+.green-room .road-case .roster-gear { font-size: 11px; margin-top: 5px; color: var(--accent); }
+.green-room .road-case .work-list Button { margin: 4px; }
+.green-room .road-case Button:disabled { color: rgb(217, 194, 170); background-color: rgb(50, 42, 34); opacity: .78; }
+.green-room .road-case .pass-key { background-color: rgb(255, 105, 46); color: var(--ink); padding: 2px 10px; margin: -5px 0 3px; -unity-font-style: bold; rotate: -2deg; }
+.green-room .road-case .unity-base-popup-field__input { background-color: rgb(62, 47, 36); border-color: rgb(227, 174, 111); }
+.green-room .road-case .unity-base-popup-field__text { color: var(--cream); }
+.green-room .road-case .unity-base-popup-field__arrow { -unity-background-image-tint-color: var(--cream); }
+.green-room .supply-row { padding: 15px; margin-bottom: 10px; border-left-width: 4px; border-color: var(--accent); background-color: rgb(50, 39, 32); }
+.green-room .supply-row Button { align-self: flex-start; margin-top: 6px; }
+.compact .green-room .road-case .case-title { margin: 4px 0; }
+.compact .green-room .road-case .roster-grid { margin-top: 6px; }
+.compact .green-room .road-case .roster-gear { font-size: 10px; }
+.compact .green-room .supply-row { padding: 7px; }

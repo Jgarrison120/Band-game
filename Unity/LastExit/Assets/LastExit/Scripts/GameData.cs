@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace LastExit
 {
-    [Serializable] public sealed class VehicleData { public string id, name, perk; public int mpg, speed, trunk; }
+    [Serializable] public sealed class VehicleData { public string id, name, perk; public int mpg, speed, trunk, seats; }
     [Serializable] public sealed class PlaceData { public string city, region, abbr; public float x, y; }
     [Serializable] public sealed class LayerData { public PlaceData[] places; }
     [Serializable] public sealed class CountryData { public string id, name, ends, outline; public LayerData[] layers, extendedLayers; }
@@ -35,7 +35,8 @@ namespace LastExit
             var data = JsonUtility.FromJson<Catalog>(Resources.Load<TextAsset>("LastExit/Catalog").text);
             data.shops = data.shops.Append(new ShopData { id = "press", name = "The Press",
                 items = Merch.Goods.Select(g => g.id).ToArray() }).ToArray();
-            data.products = data.products.Concat(Merch.Goods.Select(g => g.Product)).ToArray();
+            data.products = data.products.Append(new ProductData { id = "repair", name = "Repair kit", price = 18,
+                detail = "Restores one instrument to full condition. Use in Instruments." }).Concat(Merch.Goods.Select(g => g.Product)).ToArray();
             return data;
         }
         public VehicleData Vehicle(string id) => vehicles.First(v => v.id == id);
@@ -46,7 +47,12 @@ namespace LastExit
     }
     [Serializable] public sealed class Musician
     {
-        public string name, role, genre;
+        public string name, role, genre, legend;
+        public List<string> learned = new List<string>();
+        public InstrumentItem equipped;
+        public bool Ready => injuredShows <= 0 && equipped != null && equipped.role == role && equipped.condition > 0 && learned.Contains(role);
+        public string Status => injuredShows > 0 ? Recovery : Ready ? $"Stamina {stamina}/{maxStamina}" : "Out · needs instrument";
+        public string Ability => legend == "draw" ? "LEGEND · +25% fans" : legend == "closer" ? "LEGEND · +20% door pay" : "";
         public bool isPlayer;
         public int portrait, talent, stamina, maxStamina, charisma, home = -1;
         public int injuredShows;
@@ -60,6 +66,7 @@ namespace LastExit
     {
         public int id, depth, recruit, story;
         public bool merchDone;
+        public string damage;
         public float x, y;
         public float latitude, longitude;
         public string city, region, abbr, type, shop, encounter, effect, sceneGenre, recruitGenre, songReward;
@@ -74,9 +81,12 @@ namespace LastExit
         public string routeName;
         public int mapLayoutVersion;
         public bool mapOpened;
+        public int merchRevenue;
+        public List<string> mods = new List<string>();
+        public List<InstrumentItem> spares = new List<InstrumentItem>();
         public List<TourRoute> routeOptions;
         public List<Musician> crew = new List<Musician>();
-        public IEnumerable<Musician> Performers => crew.Where(m => m.injuredShows <= 0);
+        public IEnumerable<Musician> Performers => crew.Where(m => m.Ready);
         public ShowRecap recap;
         public List<Stop> nodes = new List<Stop>();
         public List<int> path = new List<int> { 0 };
@@ -120,7 +130,11 @@ namespace LastExit
                 {
                     if (!File.Exists(file)) continue;
                     Tour run = JsonUtility.FromJson<Tour>(File.ReadAllText(file));
-                    if (run == null || run.version != 1 || run.nodes == null || run.pos < 0 || run.pos >= run.nodes.Count ||
+                    if (run == null || run.version != 1 || run.nodes == null ||
+                        (run.phase == "route"
+                            ? run.routeOptions == null || run.routeOptions.Count != 3 ||
+                              run.routeOptions.Any(r => r.country != run.country || r.nodes == null || r.nodes.Count == 0)
+                            : run.pos < 0 || run.pos >= run.nodes.Count) ||
                         run.crew == null || run.crew.Count == 0 || !data.countries.Any(c => c.id == run.country) ||
                         !data.vehicles.Any(v => v.id == run.vehicle) || run.tracks == null ||
                         run.tracks.Any(id => !data.tracks.Any(t => t.id == id))) continue;
@@ -133,12 +147,20 @@ namespace LastExit
         }
         public static void UpgradeMembers(Tour run)
         {
+            run.mods ??= new List<string>();
+            run.spares ??= new List<InstrumentItem>();
+            run.spares.RemoveAll(i => string.IsNullOrEmpty(i?.role));
+            if (run.vehicle == "van") run.capacity = Math.Max(4, run.capacity);
             Array.Resize(ref run.merch, Merch.Goods.Length);
             // Unity serializes null inline classes as empty objects; these are not recruitment offers.
             if (string.IsNullOrEmpty(run.recap?.track)) run.recap = null;
             foreach (var node in run.nodes) if (string.IsNullOrWhiteSpace(node.candidate?.name)) node.candidate = null;
             foreach (var m in run.crew.Concat(run.nodes.Where(n => n.candidate != null).Select(n => n.candidate)))
             {
+                m.learned ??= new List<string>();
+                if (!m.learned.Contains(m.role)) m.learned.Add(m.role);
+                if (string.IsNullOrEmpty(m.equipped?.role))
+                    m.equipped = new InstrumentItem { role = m.role, condition = 85, tune = 75, look = 70 };
                 if (m.items == null || m.items.Count == 0) m.items = new List<string> { Musician.Instrument(m.role) };
                 if (m.styles == null) m.styles = new List<string> { m.genre };
             }

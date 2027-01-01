@@ -41,6 +41,14 @@ namespace LastExit
             Stat("FANS", "+" + recap.fans);
             if (recap.bonus > 0) ticket.Add(Text("HEADLINER BONUS   +$" + recap.bonus, "set-bonus"));
 
+            if (!string.IsNullOrEmpty(recap.damage))
+                ticket.Add(Button("Gear damage · View report", () => ShowPopup("Instrument report", p =>
+                {
+                    p.Add(Text(recap.damage));
+                    p.Add(Button("Instruments", () => { ClosePopup(); Inventory("instruments"); }));
+                })));
+            if (Merch.CanOpen(Run, stop)) ticket.Add(Button("Work the table", OpenMerch, true));
+            else if (stop.merchDone) ticket.Add(Text("MERCH TABLE CLOSED", "set-key"));
             var story = Element("backstage");
             spread.Add(story);
             var actions = Element("shop-footer");
@@ -70,7 +78,7 @@ namespace LastExit
                 case "recruit":
                     var guest = stop.candidate;
                     bool full = Run.crew.Count >= Run.capacity;
-                    string info = recap.Pending ? $"{guest.name} wants in. {guest.role}  /  {Data.Genre(guest.genre).name}. " +
+                    string info = recap.Pending ? $"{guest.Ability} {guest.name} wants in. {guest.role}  /  {Data.Genre(guest.genre).name}. " +
                         (full ? "You can make room in Band & gear." : "They bring “" + Rules.MemberSong(Run, guest).title + "”.") : "";
                     Feature(0, "ONE MORE IN THE VAN?", info);
                     if (recap.Pending)
