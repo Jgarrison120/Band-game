@@ -29,14 +29,14 @@ namespace LastExit
         public RhythmSession(TourRules rules, Tour run, TrackData track, bool practice)
         {
             this.rules = rules; Track = track; Practice = practice;
-            var drummer = run.crew.FirstOrDefault(m => m.role == "Drums");
-            Band = run.crew.Where(m => m != drummer).Concat(drummer == null ? Array.Empty<Musician>() : new[] { drummer }).ToArray();
+            var drummer = run.Performers.FirstOrDefault(m => m.role == "Drums");
+            Band = run.Performers.Where(m => m != drummer).Concat(drummer == null ? Array.Empty<Musician>() : new[] { drummer }).ToArray();
             Effect = practice ? "House crowd" : rules.Current(run).effect;
             var bonus = rules.Chemistry(run);
             Crowd = (Effect == "House crowd" ? 52 : 42) + bonus.opening + (practice ? 0 : rules.Venue(run, track).opening);
-            float talent = (float)run.crew.Average(m => m.talent) + (run.cargo.Contains("strings") ? 1 : 0);
+            float talent = (float)Band.Average(m => m.talent) + (run.cargo.Contains("strings") ? 1 : 0);
             window = .121f + talent * .01f - (Effect == "Sprained knee" ? .035f : 0);
-            gain = 1.3f + (float)run.crew.Average(m => m.stamina) * .18f + bonus.hit;
+            gain = 1.3f + (float)Band.Average(m => m.stamina) * .18f + bonus.hit;
             Cards = practice ? new[] { "ballad", "shield", "chant" } : run.cards.ToArray();
             var upcoming = new Stack<int>();
             for (int beat = 0; beat < track.beats.Length; beat++)

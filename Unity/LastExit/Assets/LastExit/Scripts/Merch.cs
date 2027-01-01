@@ -6,18 +6,18 @@ namespace LastExit
     public sealed class Merch
     {
         public readonly string id, name;
-        public readonly int value, units, cost;
-        private Merch(string id, string name, int value, int units, int cost)
-        { this.id = id; this.name = name; this.value = value; this.units = units; this.cost = cost; }
+        public readonly int value, giveaway, cost;
+        private Merch(string id, string name, int value, int giveaway, int cost)
+        { this.id = id; this.name = name; this.value = value; this.giveaway = giveaway; this.cost = cost; }
 
         // Keep this order stable. Both the checkpoint counts and the artwork use these indices.
         public static readonly Merch[] Goods = {
-            new Merch("records", "Record", 15, 3, 21),
-            new Merch("stickers", "Sticker", 5, 9, 18),
-            new Merch("shirts", "T-shirt", 20, 2, 20),
-            new Merch("posters", "Poster", 10, 4, 16)
+            new Merch("records", "Record", 15, 3, 7),
+            new Merch("stickers", "Sticker", 5, 9, 2),
+            new Merch("shirts", "T-shirt", 20, 2, 10),
+            new Merch("posters", "Poster", 10, 4, 4)
         };
-        public ProductData Pack => new ProductData { id = id, price = cost, name = $"{name}s ×{units}",
+        public ProductData Product => new ProductData { id = id, price = cost, name = name,
             detail = "Sell for $" + value + " each at the merch table." };
         public static int Index(string id) => Array.FindIndex(Goods, g => g.id == id);
         public static int Value(int[] counts) => Goods.Select((g, i) => counts[i] * g.value).Sum();
@@ -38,21 +38,17 @@ namespace LastExit
         public int Served { get; private set; }
         public int Lost { get; private set; }
         public int Revenue { get; private set; }
+        public int LastSale { get; private set; }
         public float Seconds { get; private set; }
         public bool Waiting { get; private set; }
         public bool Finished => Served + Lost >= Customers || Stock.Sum() == 0;
         public bool HasShortage => Order.Where((count, i) => count > Stock[i]).Any();
         public bool Correct => Waiting && Matches(Stock, Order, Bag);
-        public bool WrongItem
-        {
-            get
-            {
-                int outstanding = 0;
-                for (int i = 0; i < Order.Length; i++)
-                    outstanding += Math.Max(0, Math.Min(Order[i], Stock[i]) - Bag[i]) * Merch.Goods[i].value;
-                return Merch.Value(Bag) + outstanding > Merch.Value(Order);
-            }
-        }
+        public bool Trade => Correct && !Order.SequenceEqual(Bag);
+        // The till handles whole dollars. Round a 10% discount to the nearest dollar.
+        public int Payout => !Correct ? 0 : Merch.Value(Order) - (Trade ? (Merch.Value(Order) + 5) / 10 : 0);
+        public bool WrongItem => !Correct && (!HasShortage || Merch.Value(Bag) > Merch.Value(Order)) &&
+            Bag.Where((count, i) => count > Order[i]).Any();
         private readonly Random random;
         private readonly Stop stop;
         private bool settled;
@@ -69,8 +65,8 @@ namespace LastExit
         public static bool Matches(int[] stock, int[] order, int[] bag)
         {
             for (int i = 0; i < Merch.Goods.Length; i++)
-                if (bag[i] < Math.Min(stock[i], order[i]) || bag[i] > stock[i]) return false;
-            return Merch.Value(bag) == Merch.Value(order);
+                if (bag[i] < 0 || bag[i] > stock[i]) return false;
+            return Merch.Value(order) > 0 && Merch.Value(bag) == Merch.Value(order);
         }
 
         // Never ask for a sold-out item unless an exact alternative is in the boxes.
@@ -139,7 +135,8 @@ namespace LastExit
         {
             if (!Waiting) return false;
             if (!Correct) { Tick(5); return false; }
-            Revenue += Merch.Value(Bag);
+            LastSale = Payout;
+            Revenue += LastSale;
             for (int i = 0; i < Bag.Length; i++) { Stock[i] -= Bag[i]; Bag[i] = 0; }
             Served++;
             Waiting = false;

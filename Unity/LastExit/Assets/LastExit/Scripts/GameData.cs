@@ -35,7 +35,7 @@ namespace LastExit
             var data = JsonUtility.FromJson<Catalog>(Resources.Load<TextAsset>("LastExit/Catalog").text);
             data.shops = data.shops.Append(new ShopData { id = "press", name = "The Press",
                 items = Merch.Goods.Select(g => g.id).ToArray() }).ToArray();
-            data.products = data.products.Concat(Merch.Goods.Select(g => g.Pack)).ToArray();
+            data.products = data.products.Concat(Merch.Goods.Select(g => g.Product)).ToArray();
             return data;
         }
         public VehicleData Vehicle(string id) => vehicles.First(v => v.id == id);
@@ -49,6 +49,8 @@ namespace LastExit
         public string name, role, genre;
         public bool isPlayer;
         public int portrait, talent, stamina, maxStamina, charisma, home = -1;
+        public int injuredShows;
+        public string Recovery => injuredShows == 1 ? "Out for 1 show" : $"Out for {injuredShows} shows";
         public List<string> styles = new List<string>();
         public List<string> items = new List<string>();
         public static string Instrument(string role) => role == "Vocals" ? "Microphone" : role == "Guitar" ? "Electric guitar" :
@@ -74,6 +76,8 @@ namespace LastExit
         public bool mapOpened;
         public List<TourRoute> routeOptions;
         public List<Musician> crew = new List<Musician>();
+        public IEnumerable<Musician> Performers => crew.Where(m => m.injuredShows <= 0);
+        public ShowRecap recap;
         public List<Stop> nodes = new List<Stop>();
         public List<int> path = new List<int> { 0 };
         public int[] merch = new int[Merch.Goods.Length];
@@ -131,6 +135,7 @@ namespace LastExit
         {
             Array.Resize(ref run.merch, Merch.Goods.Length);
             // Unity serializes null inline classes as empty objects; these are not recruitment offers.
+            if (string.IsNullOrEmpty(run.recap?.track)) run.recap = null;
             foreach (var node in run.nodes) if (string.IsNullOrWhiteSpace(node.candidate?.name)) node.candidate = null;
             foreach (var m in run.crew.Concat(run.nodes.Where(n => n.candidate != null).Select(n => n.candidate)))
             {

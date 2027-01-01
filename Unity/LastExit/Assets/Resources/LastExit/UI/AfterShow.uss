@@ -1,0 +1,44 @@
+.after-show { --accent: rgb(94, 227, 205); }
+.set-review {
+    width: 50%; margin-right: 4%; padding: 3% 3.4%; justify-content: center;
+    rotate: -1deg;
+}
+.set-review .set-issue {
+    align-self: flex-start; background-color: var(--ink); color: var(--cream);
+    padding: 5px 9px; font-size: 13px; letter-spacing: 1px; -unity-font-style: bold;
+}
+.set-review .set-title {
+    margin: 12px 0 0; font-size: 42px; color: rgb(146, 38, 13);
+    -unity-font-style: bold-and-italic; letter-spacing: -1px;
+}
+.set-review .set-song { font-size: 17px; -unity-font-style: bold; }
+.set-review .set-copy { margin: 6% 0; font-size: 19px; }
+.set-stats {
+    flex-direction: row; padding: 12px 0; border-color: var(--ink);
+    border-top-width: 3px; border-bottom-width: 1px;
+}
+.set-stat { width: 25%; align-items: center; }
+.set-number { font-size: 29px; -unity-font-style: bold; }
+.set-key { font-size: 12px; -unity-font-style: bold; }
+.set-review .set-bonus { color: rgb(135, 34, 11); font-size: 17px; margin-top: 12px; -unity-font-style: bold; }
+.backstage { width: 46%; padding: 6px 0 12px; }
+.backstage-print { width: 100%; flex-grow: 1; flex-basis: 0; min-height: 0; border-width: 3px; border-color: var(--cream); }
+.backstage .backstage-title {
+    align-self: flex-start; margin: -12px 0 12px 3%; padding: 4px 12px;
+    rotate: -2deg; background-color: var(--accent); color: var(--ink);
+    font-size: 24px; -unity-font-style: bold-and-italic;
+}
+.backstage .backstage-body { font-size: 19px; text-shadow: 1px 1px 2px black; }
+.choice-space { flex-grow: 1; }
+.after-show .shop-footer Button { margin-left: 12px; }
+.after-show .shop-footer Button:disabled { background-color: rgb(71, 64, 61); color: var(--cream); opacity: .8; }
+.compact .set-review .set-title { font-size: 30px; margin-top: 6px; }
+.compact .set-review .set-issue { font-size: 11px; letter-spacing: 0; }
+.compact .set-review .set-copy { margin: 4% 0; font-size: 16px; }
+.compact .set-review .set-song, .compact .set-review .set-bonus { font-size: 14px; }
+.compact .set-stats { padding: 7px 0; }
+.compact .set-number { font-size: 22px; }
+.compact .set-key { font-size: 10px; }
+.compact .backstage .backstage-title { font-size: 18px; }
+.compact .backstage .backstage-body { font-size: 16px; }
+.compact .after-show .shop-footer Button { margin-left: 6px; font-size: 14px; padding: 4px 8px; }

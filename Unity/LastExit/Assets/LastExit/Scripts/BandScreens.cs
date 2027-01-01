@@ -17,7 +17,7 @@ namespace LastExit
                 card.Add(Portrait(m)); var summary = Element("roster-summary"); card.Add(summary);
                 summary.Add(Text(m.name + (m.isPlayer ? " · YOU" : ""), "roster-name"));
                 summary.Add(Text(m.role + " · " + Data.Genre(m.genre).name, "muted"));
-                summary.Add(Text("Stamina " + m.stamina + "/" + m.maxStamina, "muted"));
+                summary.Add(m.injuredShows > 0 ? Text(m.Recovery, "chip") : Text("Stamina " + m.stamina + "/" + m.maxStamina, "muted"));
                 roster.Add(card);
             }
         }
@@ -56,7 +56,8 @@ namespace LastExit
                 var identity = Element("member-card profile-identity"); p.Add(identity);
                 var portrait = Portrait(member); portrait.AddToClassList("profile-portrait"); identity.Add(portrait);
                 var stats = Element("member-details"); identity.Add(stats);
-                stats.Add(Text(member.isPlayer ? "MAIN CHARACTER" : inBand ? "BAND MEMBER" : "RECRUIT", "eyebrow"));
+                stats.Add(Text(member.injuredShows > 0 ? "INJURED · " + member.Recovery :
+                    member.isPlayer ? "MAIN CHARACTER" : inBand ? "BAND MEMBER" : "RECRUIT", "eyebrow"));
                 stats.Add(Text(member.role + " · " + Data.Genre(member.genre).name, "card-title"));
                 stats.Add(Text($"Talent {member.talent}/5 · Stamina {member.stamina}/{member.maxStamina} · Charisma {member.charisma}/5"));
                 if (member.home >= 0) stats.Add(Text("Hometown · " + Run.nodes[member.home].city, "muted"));

@@ -21,9 +21,9 @@ powershell -ExecutionPolicy Bypass -File .\Unity\unity.ps1 Open
 - Mute and volume are available through **Settings** on every screen. The separate header Sound button has been removed.
 - [Shops](SHOP_ART.md) show all stock at once. The gas station has a service board, the music store pairs show gear with sheet music, and Walmart has department shelves. Check the price, available cash and trunk space before buying. Disabled buttons explain what prevents a purchase.
 - [Road stories](ROAD_ART.md) have three illustrated variations for each of eight mystery encounters and the hometown stop. A stop keeps its story when you reload.
-- New routes visit **The Press** on stop 2 or 6. Buy packs there or pick up spare merch from demo, local gig and salvage yard events. **Band & gear → Merch** lists stock and resale prices. Merch travels separately from gear.
+- New routes visit **The Press** on stop 2 or 6. Buy singles or batches of ten as often as your cash allows. You can also pick up spare merch from demo, local gig and salvage yard events. **Band & gear → Merch** lists stock and resale prices. Merch travels separately from gear.
 - **Work the table** at a merch event or once before a regular show or finale. The event costs one stamina per member and offers a sample box if you arrive empty. The pre-show shift is optional and uses your own stock.
-- Click a box to put items on the table and start the first fan’s clock. Refill stacks from the same boxes. Drag the requested items into the bag, click a line on the bag card to remove one, then drag the bag to the fan. When a requested item is sold out, cover its exact value with other items. Three $5 stickers can cover a $15 record.
+- Click a box to put items on the table and start the first fan’s clock. Refill stacks from the same boxes. Drag the requested items into the bag, click a line on the bag card to remove one, then drag the bag to the fan. Exact orders pay full price. Fans also take any equal-value substitution, even when the original item is available. The till subtracts a 10% discount rounded to whole dollars. Three $5 stickers for a $15 record earn $13.
 - Each shift has up to four fans. A wrong handoff costs five seconds of the fan’s 25 seconds. Unserved items return to stock when the fan leaves. Escape pauses the shift. **End shift** banks completed sales and packs unsold stock. Reloading during a shift returns to the pre-shift checkpoint.
 - The Windows player uses Direct3D 11 first, with Direct3D 12 as a fallback. This avoids distorted text seen during Direct3D 12 UI tests.
 - Normal mode starts with character creation: choose a name, one of eight portraits, a genre and a band position, then select one of three offered bandmates. Starter mode starts with a shared-genre trio and extra show cards.
@@ -33,6 +33,9 @@ powershell -ExecutionPolicy Bypass -File .\Unity\unity.ps1 Open
 - Portraits, multiple music styles per member, stacked perks/drawbacks, In Sync and Genre Bender bonuses, owned songs and venue preferences.
 - All 15 existing original test tracks and their beat maps. Shows use Unity audio playback with one lane per musician, **A / S / D / F / G / H**, **Space** reserved for drums, cards on **1–3**, and **Escape** to pause. Mouse/touch also works on lanes and cards.
 - Moving crowd foreground, visible green hit windows and gold perfect windows, mute/volume controls and reduced motion setting.
+- [Travel and show recaps](AFTER_SHOW_ART.md) use the opening desert road and illustrated backstage scenes. Turning animation off in Settings shortens the drive and freezes the scenery and vehicle.
+- After a set, read the review and check crowd response, accuracy, pay and fans. Regular shows can bring a recruit, a journalist, an injury or a bandmate who wants to leave. A checkpoint keeps the review and any pending choice. The door pay and the decision each apply once.
+- Injured members sit out one show after a $35 clinic visit or two shows with rest. Check **Band & gear** or the pre-show lineup to see who is out. Only performers contribute lanes, chemistry and show pay. Warm-ups count toward recovery. Practice and merch shifts do not.
 - Settings include **Windowed**, **Borderless** and **Fullscreen** display modes. The selection is saved between launches; returning to Windowed restores the previous window size. Display changes apply in the standalone game; Editor Play mode stores the choice without changing the Game view.
 - Finale booking requirements, warm-up shows and missing-equipment help, contract rewards, retirement and longer international legs.
 - Separate native checkpoint saved before/after stop decisions. Shows and drives resume from the last stop rather than mid-song or mid-drive.
@@ -65,6 +68,10 @@ Results and logs are in `Unity/LastExit/Logs`. Checks cover the tour rules, chec
 | --- | --- |
 | `Assets/LastExit/Scripts/GameData.cs` | Data types, catalog loading, atomic checkpoint writes and backup recovery |
 | `Assets/LastExit/Scripts/TourRules.cs` | Tour rules, events, economy, recruitment, shops and finale progression |
+| `Assets/LastExit/Scripts/ShowOutcomes.cs` | Show reviews, backstage choices, injuries and recovery |
+| `Assets/LastExit/Scripts/AfterShowScreen.cs` | Illustrated results screen and choices |
+| `Assets/LastExit/Scripts/Highway.cs` | Layered road scene, vehicle suspension and rotating wheels |
+| `Assets/LastExit/Scripts/Merch.cs` | Prices, customer orders, substitutions and shift earnings |
 | `Assets/LastExit/Scripts/RhythmSession.cs` | Beat scheduling, lane assignment, timing judgments, crowd and cards |
 | `Assets/LastExit/Scripts/LastExitGame.cs` | Screen flow, runtime UI, audio and input |
 | `Assets/LastExit/Scripts/TourSetup.cs` | New tour navigation, lineup choices, vehicles and contracts |

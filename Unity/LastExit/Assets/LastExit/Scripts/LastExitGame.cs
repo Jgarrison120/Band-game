@@ -56,6 +56,7 @@ namespace LastExit
             root.styleSheets.Add(Resources.Load<StyleSheet>("LastExit/UI/TourSetup"));
             root.styleSheets.Add(Resources.Load<StyleSheet>("LastExit/UI/Shop"));
             root.styleSheets.Add(Resources.Load<StyleSheet>("LastExit/UI/Road"));
+            root.styleSheets.Add(Resources.Load<StyleSheet>("LastExit/UI/AfterShow"));
             root.focusable = true;
             root.RegisterCallback<GeometryChangedEvent>(_ => root.EnableInClassList("compact", root.resolvedStyle.width < 1000 || root.resolvedStyle.height < 650));
             root.RegisterCallback<KeyDownEvent>(KeyDown, TrickleDown.TrickleDown);
@@ -95,7 +96,7 @@ namespace LastExit
             root.EnableInClassList("opening-mode", name == "menu");
             bool booking = name == "setup" || name == "routes";
             root.EnableInClassList("setup-mode", booking);
-            bool roadside = name == "shop" || name == "event" || name == "merch";
+            bool roadside = name == "shop" || name == "event" || name == "merch" || name == "travel" || name == "after-show";
             root.EnableInClassList("shop-mode", roadside);
             if (booking || name == "map" || name == "menu" || roadside) return;
             var heading = Element("heading");
@@ -180,6 +181,8 @@ namespace LastExit
         public void RenderTour()
         {
             if (Run == null) { Menu(); return; }
+            if (Run.recap != null && (Run.phase == "result" || Run.phase == "lost" || Run.phase == "encore"))
+            { AfterShow(); return; }
             if (Run.phase == "route") { InternationalRoutePicker(); return; }
             if (Run.phase == "map") { Map(); return; }
             if (Run.phase == "won" || Run.phase == "lost" || Run.phase == "encore") { Report(); return; }
@@ -205,11 +208,15 @@ namespace LastExit
         private IEnumerator Drive(int id)
         {
             transition = true; var dest = Run.nodes[id]; var trip = Rules.TravelCost(Run, dest);
-            Display("travel", "Bound for " + dest.region, Rules.Current(Run).city + " → " + dest.city);
-            var panel = Panel(); panel.Add(Text($"{trip.miles} miles · {trip.hours:F1} hours · $"+trip.cost+" fuel"));
-            var image = Art("tour-vehicles", "vehicle travel-vehicle"); int row = Run.vehicle == "van" ? 2 : Run.vehicle == "wagon" ? 1 : 0;
-            image.uv = new Rect(0, row / 3f, 1, 1f / 3); panel.Add(image);
-            yield return new WaitForSecondsRealtime(motion ? 1.5f : .1f);
+            Display("travel", "");
+            var highway = new Highway(Run.vehicle, Rules.Current(Run), dest, trip);
+            screen.Add(highway);
+            float start = Time.unscaledTime;
+            while (Time.unscaledTime - start < (motion ? 1.5f : .1f))
+            {
+                if (motion) highway.Frame((Time.unscaledTime - start) / 1.5f);
+                yield return null;
+            }
             Rules.Arrive(Run, id); transition = false; Save(); RenderTour();
         }
         private void ContractPopup()
@@ -226,6 +233,8 @@ namespace LastExit
             ShowPopup("Final booking desk", p =>
             {
                 p.Add(Text("Warm-up shows can earn the remaining cash and fans. Failed sets still carry their usual penalties."));
+                if (Run.crew.Any(m => m.role == "Drums" && m.injuredShows > 0))
+                    p.Add(Text("Play warm-up shows to get an injured drummer back on stage.", "chip"));
                 p.Add(Button("Play a warm-up show", () => { ClosePopup(); Run.phase = "warmup"; Save(); RenderTour(); }, true));
                 var choices = new List<EventOption>(); var t = Rules.Terms(Run);
                 if (t.drummer && Run.crew.All(m => m.role != "Drums"))
@@ -249,7 +258,9 @@ namespace LastExit
         private void Soundcheck(VisualElement panel)
         {
             panel.Add(Text(Rules.Selected(Run).title, "section-title"));
-            panel.Add(Text("Hit the matching key as notes reach the gold perfect band. Green also counts as a hit."));
+            var resting = Run.crew.Where(m => m.injuredShows > 0).Select(m => m.name + " · " + m.Recovery).ToList();
+            if (resting.Count > 0) panel.Add(Text("Injured    /    " + string.Join("    /    ", resting), "chip"));
+            else panel.Add(Text("Hit the matching key as notes reach the gold perfect band. Green also counts as a hit."));
             var tracks = Run.tracks.Select(id => Data.Track(id)).ToList();
             var dropdown = new DropdownField("Setlist", tracks.Select(t => t.title).ToList(), tracks.FindIndex(t => t.id == Rules.Selected(Run).id));
             var venue = Text(VenueDescription()); panel.Add(dropdown); panel.Add(venue);
