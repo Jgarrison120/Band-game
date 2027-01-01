@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -8,58 +6,57 @@ namespace LastExit
 {
     public sealed partial class LastExitGame
     {
-        private List<TourRoute> draftRoutes;
-        private int draftRoute = -1;
-        private bool countryConfirmed, draftMapOpened;
+        private bool countryConfirmed;
         private PlacematFrame activeMap;
-        private bool ValidRoute() => draftRoutes != null && draftRoute >= 0 && draftRoute < draftRoutes.Count && draftRoutes[draftRoute].country == draftCountry;
+
         private void ChangeDraftCountry(string country)
         {
-            if (draftCountry != country)
-            {
-                draftCountry = country; draftRoutes = null; draftRoute = -1;
-                countryConfirmed = false; draftMapOpened = false;
-            }
+            if (draftCountry != country) countryConfirmed = false;
+            draftCountry = country;
             Setup();
         }
-        private void DraftRoutePicker(VisualElement body)
+
+        private void RoutePicker()
         {
-            activeMap = new PlacematFrame(new RouteMap(draftCountry, draftRoutes, draftRoute), !draftMapOpened && motion);
-            body.Add(activeMap); draftMapOpened = true;
-            RouteCards(body, draftRoutes, draftRoute, draftVehicle, index => { draftRoute = index; Setup(); });
-        }
-        private void InternationalRoutePicker()
-        {
-            var sheet = SetupSheet(null, "Choose a route", Data.Country(Run.country).name + "   /   Your band and supplies carry over.");
-            var body = Element("booking-body"); sheet.Add(body);
-            activeMap = new PlacematFrame(new RouteMap(Run.country, Run.routeOptions, -1), !Run.mapOpened && motion);
-            body.Add(activeMap);
+            Display("routes", "");
+            var routes = Run.routeOptions;
+            var board = new RouteMap(Run.country, routes);
+            activeMap = new PlacematFrame(board, !Run.mapOpened && motion);
+            screen.Add(activeMap);
             if (!Run.mapOpened) { Run.mapOpened = true; Save(); }
-            RouteCards(body, Run.routeOptions, -1, Run.vehicle, index => Mutate(() => Rules.ChooseRoute(Run, Run.routeOptions[index].id)));
-            var nav = Element("booking-nav"); sheet.Add(nav);
-            nav.Add(Button("Main menu", Menu)); nav.Add(Text("Select a route to start the next leg.", "booking-summary"));
-        }
-        private void RouteCards(VisualElement body, List<TourRoute> routes, int selected, string vehicle, Action<int> choose)
-        {
-            body.AddToClassList("route-layout");
-            var row = Element("route-choices"); body.Add(row);
+
+            var header = Element("map-toolbar"); board.Add(header);
+            header.Add(Art("dds-dinner-logo", "dinner-logo"));
+            var location = Element("map-location"); header.Add(location);
+            location.Add(Text($"LEG {Run.legNumber:00}    /    {Data.Country(Run.country).name.ToUpperInvariant()}    /    {Rules.Terms(Run).name.ToUpperInvariant()}", "map-print-caption"));
+            location.Add(Text("CHOOSE YOUR ROUTE", "map-country-title"));
+            location.Add(Text("Hover to trace each route. Choose a ticket to start the drive.", "map-progress"));
+            var links = Element("map-print-links"); header.Add(links);
+            links.Add(Button("Band & gear", () => Inventory("band")));
+            links.Add(Button("Settings", Settings));
+            links.Add(Button("Main menu", Menu));
+            header.Add(Element("map-print-rule"));
+
+            var row = Element("route-choices"); board.Add(row);
             for (int i = 0; i < routes.Count; i++)
             {
                 int index = i; var route = routes[i];
-                var card = Choice(row, "route-choice-" + i, route.name + " · " + route.nodes[0].city + " to " + route.finish,
-                    selected == i, () => choose(index), "route-choice");
-                Paper(card);
-                var title = Element("route-caption"); card.Add(title);
+                var card = Choice(row, "route-choice-" + i, route.name, false,
+                    () => Mutate(() => Rules.ChooseRoute(Run, route.id)), "route-choice");
+                card.style.borderTopColor = RouteMap.Ink[i];
                 var code = Text((i + 1).ToString("00"), "route-code");
-                code.style.backgroundColor = RouteMap.Ink[i]; title.Add(code);
-                title.Add(Text(route.name, "route-title"));
-                if (selected == i) title.Add(Text("★", "route-star"));
-                card.Add(Text(route.nodes[0].city + " → " + route.finish, "route-stops"));
-                var main = route.nodes.GroupBy(n => n.depth).Select(g => g.First()).OrderBy(n => n.depth).ToArray();
+                code.style.backgroundColor = RouteMap.Ink[i]; card.Add(code);
+                var info = Element("route-info"); card.Add(info);
+                info.Add(Text(route.nodes[0].city + " → " + route.finish, "route-title"));
+                var main = route.nodes.GroupBy(n => n.depth).Select(g => g.First()).ToArray();
                 int miles = 0;
                 for (int j = 1; j < main.Length; j++) miles += TourPlanner.Miles(main[j - 1], main[j]);
-                int fuel = Mathf.CeilToInt(miles / (float)Data.Vehicle(vehicle).mpg * 3.45f);
-                card.Add(Text(route.stops + " stops · ~" + miles + " mi · ~$" + fuel + " fuel", "route-copy"));
+                int fuel = Mathf.CeilToInt(miles / (float)Rules.Mpg(Run) * 3.45f);
+                info.Add(Text($"{route.stops} stops  ·  ~{miles} mi  ·  ~${fuel} fuel", "route-copy"));
+                card.RegisterCallback<PointerEnterEvent>(_ => board.Highlight(index));
+                card.RegisterCallback<PointerLeaveEvent>(_ => board.Highlight(-1));
+                card.RegisterCallback<FocusInEvent>(_ => board.Highlight(index));
+                card.RegisterCallback<FocusOutEvent>(_ => board.Highlight(-1));
             }
         }
     }

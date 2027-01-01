@@ -7,8 +7,8 @@ namespace LastExit
 {
     public sealed partial class LastExitGame
     {
-        private static readonly string[] NormalSteps = { "Band", "Character", "Bandmate", "Country", "Route", "Booking" };
-        private static readonly string[] StarterSteps = { "Band", "Country", "Route", "Booking" };
+        private static readonly string[] NormalSteps = { "Band", "Character", "Bandmate", "Country", "Booking" };
+        private static readonly string[] StarterSteps = { "Band", "Country", "Booking" };
         private const string SetupArt = "LastExit/Art/setup-";
         private Musician DraftPlayer() => Rules.CreateMainCharacter(draftPlayerName, draftPortrait, draftPlayerGenre, draftRole);
         private bool ValidPartner() => !string.IsNullOrWhiteSpace(draftPlayerName) && draftCandidates != null && draftPartner >= 0 &&
@@ -19,35 +19,26 @@ namespace LastExit
             int country = draftMode == "normal" ? 3 : 1;
             if (draftMode == "normal" && step >= 2 && (!characterConfirmed || string.IsNullOrWhiteSpace(draftPlayerName) ||
                 (step > 2 && !ValidPartner()))) return false;
-            return step <= country || (countryConfirmed && draftRoutes != null && (step == country + 1 || ValidRoute()));
+            return step <= country || countryConfirmed;
         }
 
         private VisualElement SetupSheet(string[] steps, string heading, string detail)
         {
-            bool international = steps == null;
-            Display(international ? "routes" : "setup", "");
+            Display("setup", "");
             var sheet = Element("booking-sheet");
             sheet.style.backgroundImage = new StyleBackground(Resources.Load<Texture2D>(SetupArt + "wall"));
             screen.Add(sheet);
             var top = Element("booking-top"); sheet.Add(top);
             top.Add(Art("wordmark", "booking-logo"));
-            if (international)
+            var tabs = Element("booking-steps"); top.Add(tabs);
+            for (int i = 0; i < steps.Length; i++)
             {
-                top.Add(Text($"{Run.name}   /   ${Run.cash}   /   {Run.fans} fans", "leg-summary"));
-                top.Add(Button("Band & gear", () => Inventory("band")));
-            }
-            else
-            {
-                var tabs = Element("booking-steps"); top.Add(tabs);
-                for (int i = 0; i < steps.Length; i++)
-                {
-                    int index = i;
-                    tabs.Add(Button(steps[i], () => { setupStep = index; Setup(); }, i == setupStep, CanOpenStep(i)));
-                }
+                int index = i;
+                tabs.Add(Button(steps[i], () => { setupStep = index; Setup(); }, i == setupStep, CanOpenStep(i)));
             }
             top.Add(Button("Settings", Settings));
             var lead = Element("booking-lead"); sheet.Add(lead);
-            lead.Add(Text(international ? $"LEG {Run.legNumber:00}" : $"{setupStep + 1:00} / {steps.Length:00}", "step-number"));
+            lead.Add(Text($"{setupStep + 1:00} / {steps.Length:00}", "step-number"));
             lead.Add(Text(heading.ToUpperInvariant(), "booking-heading"));
             lead.Add(Text(detail, "booking-detail"));
             return sheet;
@@ -65,7 +56,6 @@ namespace LastExit
                 "Character" => ("Create your character", "Choose your portrait, sound and place in the band."),
                 "Bandmate" => ("Pick a bandmate", "Each musician brings a song in their genre."),
                 "Country" => ("Pick your ride", "Choose a country and vehicle. Your starting city is random."),
-                "Route" => ("Choose a route", Data.Country(draftCountry).name + "   /   " + Data.Vehicle(draftVehicle).name),
                 _ => ("Book the finale", "Meet the entry requirements before the last stop. Hit both show targets to earn the bonus.")
             };
             var sheet = SetupSheet(steps, title, detail);
@@ -76,7 +66,6 @@ namespace LastExit
                 case "Character": CharacterCreator(body); break;
                 case "Bandmate": StartingBandmate(body); break;
                 case "Country": CountryOptions(body); break;
-                case "Route": DraftRoutePicker(body); break;
                 case "Booking": ContractOptions(body); break;
             }
             var nav = Element("booking-nav"); sheet.Add(nav);
@@ -87,10 +76,7 @@ namespace LastExit
             }));
             string summary = normal ? "Normal   /   2 musicians   /   1 show card" : "Starter   /   3 musicians   /   3 show cards";
             if (step == "Booking")
-            {
-                var route = draftRoutes[draftRoute];
-                summary = $"{route.nodes[0].city} → {route.finish}   /   {route.stops} stops   /   {Data.Vehicle(draftVehicle).name}";
-            }
+                summary = Data.Country(draftCountry).name + "   /   " + Data.Vehicle(draftVehicle).name + "   /   Choose a route on the map";
             nav.Add(Text(summary + "   /   $350 tour fund", "booking-summary"));
             setupNext = Button(step == "Booking" ? "Book the tour" : "Next", () =>
             {
@@ -99,11 +85,7 @@ namespace LastExit
                     characterConfirmed = true;
                     if (draftCandidates == null) draftCandidates = Rules.StartingCandidates(DraftPlayer());
                 }
-                if (step == "Country")
-                {
-                    countryConfirmed = true;
-                    if (draftRoutes == null) draftRoutes = Rules.RouteOptions(draftCountry);
-                }
+                if (step == "Country") countryConfirmed = true;
                 if (step != "Booking") { setupStep++; Setup(); return; }
                 if (Run != null && Run.phase != "won" && Run.phase != "lost")
                     ShowPopup("Replace checkpoint?", p =>
@@ -112,7 +94,7 @@ namespace LastExit
                         p.Add(Button("Replace and start", () => { ClosePopup(); BeginTour(); }, true));
                     });
                 else BeginTour();
-            }, true, step != "Route" || ValidRoute());
+            }, true);
             nav.Add(setupNext);
             if (step == "Character") setupNext.SetEnabled(!string.IsNullOrWhiteSpace(draftPlayerName));
             if (step == "Bandmate") setupNext.SetEnabled(ValidPartner());

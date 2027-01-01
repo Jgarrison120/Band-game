@@ -8,7 +8,7 @@ Final image prompt:
 
 ## Fullscreen placemat and DDs Dinner badge
 
-Both assets were made with the built-in **imagegen** tool and copied into the project with their alpha transparency preserved. The live tour and the route preview beside the three tickets use the fullscreen paper. The fictional badge is a separate UI image so the lettering stays readable.
+Both assets were made with the built-in **imagegen** tool and copied into the project with their alpha transparency preserved. The live tour and the route preview with three tickets along the bottom use the fullscreen paper. The fictional badge is a separate UI image so the lettering stays readable.
 
 Saved logo: `LastExit/Assets/Resources/LastExit/Art/dds-dinner-logo.png`. Mode: original image generation. Final prompt:
 

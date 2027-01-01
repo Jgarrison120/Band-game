@@ -7,14 +7,20 @@ namespace LastExit
     public sealed partial class LastExitGame
     {
         private MerchShift shift;
-        private VisualElement queue;
-        private int waitingCount;
-        private VisualElement counter, orderCard, bagCard, bagTarget, timerFill, dragged, dragSource;
-        private Image customer;
-        private Texture2D happyFans, upsetFans;
-        private Label timerText, till, feedback, ticket;
-        private int pointer, movingItem, firstFan, currentFan;
-        private float walk;
+        private sealed class CounterSpot
+        {
+            public MerchShift.Fan fan;
+            public Button target;
+            public Image portrait;
+            public Label ticket, time;
+            public VisualElement fill;
+        }
+
+        private readonly System.Collections.Generic.List<CounterSpot> spots = new System.Collections.Generic.List<CounterSpot>();
+        private VisualElement counter, line, bagCard, bagTarget, dragged, dragSource;
+        private Label till, feedback;
+        private int pointer, movingItem;
+        private float closeDelay;
         private bool started;
         private readonly VisualElement[] piles = new VisualElement[4];
         private readonly Button[] boxes = new Button[4];
@@ -60,16 +66,11 @@ namespace LastExit
             Display("merch", "");
             shift = new MerchShift(Run, UnityEngine.Random.Range(0, int.MaxValue));
             started = false;
-            firstFan = UnityEngine.Random.Range(0, 4);
+            closeDelay = 0;
             counter = Element("counter");
             counter.style.backgroundImage = new StyleBackground(Resources.Load<Texture2D>("LastExit/Art/merch-venue"));
             screen.Add(counter);
 
-            customer = MerchArt("customers", firstFan, "customer");
-            happyFans = (Texture2D)customer.image;
-            upsetFans = Resources.Load<Texture2D>("LastExit/Art/merch-upset");
-            customer.name = "customer";
-            counter.Add(customer);
             var board = Element("shift-board");
             board.Add(Text("MERCH TABLE", "shift-title"));
             till = Text("", "shift-till"); board.Add(till);
@@ -86,12 +87,9 @@ namespace LastExit
             }));
             counter.Add(controls);
 
-            orderCard = Element("order-card"); Paper(orderCard);
-            ticket = Text("", "ticket"); orderCard.Add(ticket);
-            timerText = Text("", "patience-text"); orderCard.Add(timerText);
-            var track = Element("patience");
-            timerFill = Element("patience-fill"); track.Add(timerFill); orderCard.Add(track);
-            counter.Add(orderCard);
+            line = Element("fan-line"); counter.Add(line);
+            spots.Clear();
+            SyncLine();
 
             var shelf = Element("merch-shelf");
             for (int i = 0; i < Merch.Goods.Length; i++)
@@ -132,54 +130,76 @@ namespace LastExit
             counter.Add(bagTarget);
             feedback = Text("", "shift-feedback");
             counter.Add(feedback);
-            queue = Element("fan-queue");
-            counter.Add(queue);
-            BeginOrder();
+            shift.Next();
+            RefreshStock();
+            UpdateClock();
             root.Focus();
         }
 
-        private void BeginOrder()
+        private Image Customer(int portrait)
         {
-            shift.Next();
-            ShowOrders();
+            if (portrait < 4) return MerchArt("customers", portrait, "customer");
+            if (portrait == 4) return Art("merch-beanie", "customer");
+            int i = portrait - 5;
+            var image = Art("merch-crowd", "customer");
+            // Each row has slightly different gutters between the die-cut silhouettes.
+            int[] cuts = i < 5 ? new[] { 0, 425, 780, 1172, 1559, 1959 } : new[] { 0, 403, 799, 1162, 1577, 1959 };
+            image.uv = Rect.MinMaxRect(cuts[i % 5] / 1959f, i < 5 ? .498f : 0, cuts[i % 5 + 1] / 1959f, i < 5 ? 1 : .491f);
+            return image;
         }
 
-        private void ShowOrders()
+        private void SyncLine()
         {
-            waitingCount = shift.Line.Count;
-            queue.Clear();
-            foreach (var fan in shift.Line.Where(f => f != shift.Active))
+            // Move the existing ticket and portrait together when a gap opens up.
+            foreach (var gone in spots.Where(s => !shift.Line.Contains(s.fan)).ToArray())
             {
-                var button = Button("", () => { if (shift != null && shift.Select(fan)) ShowOrders(); });
-                button.name = "fan-" + fan.number;
-                button.userData = fan;
-                button.Add(MerchArt("customers", (firstFan + fan.number) % 4, "queue-face"));
-                button.Add(Text(Merch.List(fan.order), "queue-order"));
-                button.Add(Text("", "queue-time"));
-                queue.Add(button);
+                gone.target.RemoveFromHierarchy();
+                spots.Remove(gone);
             }
-            int ordinal = shift.Active.number;
-            currentFan = (firstFan + ordinal) % 4;
-            ticket.text = Merch.List(shift.Order) + "   /   $" + Merch.Value(shift.Order);
-            walk = motion && !started ? .68f : 0;
-            customer.style.translate = new Translate(Length.Percent(walk > 0 ? -230 : 0), 0);
-            SetFeedback(shift.HasShortage ? "Sold out! Substitute other items for the exact dollar amount." :
-                started ? "Pack the order, then drag the bag to the customer." : "Click a box to stock the table and start the clock. Drag items into the bag.");
-            RefreshStock();
-            UpdateClock();
+            foreach (var fan in shift.Line)
+            {
+                if (spots.Any(s => s.fan == fan)) continue;
+                var spot = new CounterSpot { fan = fan };
+                spots.Add(spot);
+                var button = Button("", () =>
+                {
+                    if (popup == null && shift != null && shift.Select(fan)) RefreshStock();
+                });
+                button.name = "fan-" + fan.number;
+                button.AddToClassList("fan-spot"); line.Add(button);
+                spot.target = button;
+                var card = Element("order-card"); Paper(card); button.Add(card);
+                spot.ticket = Text("", "ticket"); card.Add(spot.ticket);
+                spot.time = Text("", "patience-text"); card.Add(spot.time);
+                var track = Element("patience"); card.Add(track);
+                spot.fill = Element("patience-fill"); track.Add(spot.fill);
+                spot.portrait = Customer(fan.portrait);
+                spot.portrait.name = "customer-" + fan.number;
+                button.Add(spot.portrait);
+            }
+            for (int i = 0; i < spots.Count; i++)
+            {
+                var target = spots[i].target;
+                target.EnableInClassList("slide", motion);
+                target.style.right = Length.Percent(20 * i);
+            }
         }
 
         private void SetFeedback(string message, bool angry = false)
         {
             feedback.text = message;
             feedback.EnableInClassList("angry", angry);
-            customer.image = angry ? upsetFans : happyFans;
-            // Changing the texture can reset Image.uv. Both sheets share one portrait index per order.
-            customer.uv = MerchUv("customers", currentFan);
         }
 
         private void RefreshStock()
         {
+            foreach (var spot in spots)
+            {
+                var fan = spot.fan;
+                spot.ticket.text = Merch.List(fan.order);
+                spot.target.EnableInClassList("serving", fan == shift.Active);
+                spot.target.EnableInClassList("matched", MerchShift.Matches(shift.Stock, fan.order, shift.Bag));
+            }
             bagCard.Clear();
             bagCard.Add(Text(shift.Trade ? $"BAG ${Merch.Value(shift.Bag)}   /   OFFER ${shift.Payout}" :
                 "IN THE BAG    /    $" + Merch.Value(shift.Bag), "bag-heading"));
@@ -217,15 +237,17 @@ namespace LastExit
             bagTarget.EnableInClassList("bag-ready", shift.Correct);
             bool wrong = shift.Waiting && shift.WrongItem;
             bagCard.EnableInClassList("wrong-item", wrong);
-            if (wrong)
-                SetFeedback("Wrong items! Match the total for a discounted trade, or click a line to remove one.", true);
+            if (!shift.Waiting) return;
+            if (!started) SetFeedback($"Open a box to restock. Drag items into the bag, then drop it on any fan.   /   {shift.TipChance}% tip chance");
+            else if (wrong)
+                SetFeedback("Check the order. Drop the bag on a matching fan or click a packed item to take it out.", true);
             else if (shift.Trade)
                 SetFeedback("Equal-value trade! Fan offers $" + shift.Payout + " after discount. Drag the bag to accept.");
             else if (!empty)
                 SetFeedback(shift.Correct ? "Order ready! Drag the bag to the customer." :
                     shift.HasShortage ? "Sold out! Match the requested price with other items." :
                     "Check the order. Click a line in the bag list to remove one item.");
-            else if (started)
+            else
                 SetFeedback(shift.HasShortage ? "Sold out! Substitute other items for the exact dollar amount." :
                     "Drag stock into the bag. Click a fan to switch orders or drop the bag on them.");
         }
@@ -251,21 +273,24 @@ namespace LastExit
             source.RegisterCallback<PointerUpEvent>(e =>
             {
                 if (dragSource != source || pointer != e.pointerId) return;
-                var order = bag ? queue.Children().FirstOrDefault(el => el.worldBound.Contains(e.position)) : null;
-                bool delivered = order != null || (bag ? customer : bagTarget).worldBound.Contains(e.position);
+                var order = bag ? spots.FirstOrDefault(s => s.target.worldBound.Contains(e.position)) : null;
+                bool delivered = bag ? order != null : bagTarget.worldBound.Contains(e.position);
                 CancelDrag();
                 if (!delivered || popup != null || shift == null || !shift.Waiting) return;
-                if (order != null && shift.Select((MerchShift.Fan)order.userData)) ShowOrders();
                 if (!bag)
                 {
                     if (shift.Pack(item)) RefreshStock();
                 }
-                else if (shift.HandOver()) Depart(true);
-                else if (!shift.Waiting) Depart(false);
-                else
+                else if (shift.Select(order.fan))
                 {
-                    SetFeedback("Wrong order! −5 seconds. Click an item in the bag list to take it out.", true);
-                    UpdateClock();
+                    bool sold = shift.HandOver();
+                    if (sold || !shift.Waiting) ResolveOrders(sold ? order.fan : null);
+                    else
+                    {
+                        RefreshStock();
+                        SetFeedback("Wrong order! −5 seconds. Click an item in the bag list to take it out.", true);
+                        UpdateClock();
+                    }
                 }
                 e.StopPropagation();
             });
@@ -279,10 +304,9 @@ namespace LastExit
         {
             Vector2 local = counter.WorldToLocal(point);
             dragged.style.left = local.x - 45; dragged.style.top = local.y - 45;
-            var target = movingItem < 0 ? customer : bagTarget;
-            target.EnableInClassList("drop-here", target.worldBound.Contains(point));
-            if (movingItem < 0)
-                foreach (var row in queue.Children()) row.EnableInClassList("drop-here", row.worldBound.Contains(point));
+            if (movingItem >= 0) bagTarget.EnableInClassList("drop-here", bagTarget.worldBound.Contains(point));
+            else foreach (var spot in spots)
+                spot.target.EnableInClassList("drop-here", spot.target.worldBound.Contains(point));
         }
         private void CancelDrag()
         {
@@ -291,60 +315,53 @@ namespace LastExit
             dragSource = null;
             if (source.HasPointerCapture(pointer)) source.ReleasePointer(pointer);
             dragged.RemoveFromHierarchy(); dragged = null;
-            foreach (var row in queue.Children()) row.RemoveFromClassList("drop-here");
-            customer.RemoveFromClassList("drop-here");
+            foreach (var spot in spots) spot.target.RemoveFromClassList("drop-here");
             bagTarget.RemoveFromClassList("drop-here");
         }
 
         private void UpdateClock()
         {
-            timerText.text = started ? $"Patience   {Mathf.CeilToInt(shift.Seconds)}s" : "Open a box to start  /  " + shift.TipChance + "% tip chance";
-            timerFill.style.width = Length.Percent(Mathf.Min(100, 100 * shift.Seconds / shift.Limit));
-            timerFill.EnableInClassList("urgent", shift.Seconds <= 7);
             till.text = $"${shift.Revenue} earned   /   ${shift.Tips} tips   /   {shift.Discount}% swaps";
-            int index = 0;
-            foreach (var fan in shift.Line)
-                if (fan != shift.Active) queue[index++].Q<Label>(className: "queue-time").text = Mathf.CeilToInt(fan.seconds) + "s";
+            foreach (var spot in spots)
+            {
+                var fan = spot.fan;
+                spot.time.text = $"${Merch.Value(fan.order)}   /   {Mathf.CeilToInt(fan.seconds)}s";
+                spot.fill.style.width = Length.Percent(100 * fan.seconds / shift.Limit);
+                spot.fill.EnableInClassList("urgent", fan.seconds <= 7);
+            }
         }
 
         private void UpdateMerch(float dt)
         {
-            if (walk > 0)
+            if (shift.Finished)
             {
-                walk = Mathf.Max(0, walk - dt);
-                bool arriving = shift.Waiting;
-                float t = 1 - walk / (arriving ? .68f : .95f);
-                if (motion)
-                {
-                    float stride = Mathf.Sin(t * Mathf.PI * 4);
-                    float x = arriving ? -(1 - t) * (1 - t) : t * t;
-                    customer.style.translate = new Translate(Length.Percent(230 * x), 5 * Mathf.Abs(stride));
-                    customer.style.rotate = new Rotate(Angle.Degrees(2 * stride));
-                }
-                if (walk == 0 && !arriving)
-                {
-                    if (shift.Finished) CloseShift();
-                    else BeginOrder();
-                }
+                closeDelay -= dt;
+                if (closeDelay <= 0) CloseShift();
                 return;
             }
-            if (!started || !shift.Waiting) return;
+            int arrived = shift.Arrived, lost = shift.Lost;
             shift.Tick(dt);
-            if (!shift.Waiting) Depart(false);
-            else if (waitingCount != shift.Line.Count) ShowOrders();
+            if (lost != shift.Lost) ResolveOrders(null);
+            else if (arrived != shift.Arrived)
+            {
+                SyncLine();
+                shift.Next();
+                RefreshStock();
+                UpdateClock();
+            }
             else UpdateClock();
         }
 
-        private void Depart(bool served)
+        private void ResolveOrders(MerchShift.Fan served)
         {
-            CancelDrag(); queue.Clear(); RefreshStock();
-            walk = .95f;
-            ticket.text = served ? "Thanks!   +$" + shift.LastSale + (shift.LastTip > 0 ? "  /  $" + shift.LastTip + " tip" : "") : "Forget it. I'm leaving!";
-            timerText.text = served ? "Order complete" : "Time ran out";
-            timerFill.style.width = Length.Percent(0);
-            till.text = $"{shift.Served} served   ·   " + "$" + shift.Revenue + " sold";
-            SetFeedback(served ? "Sale complete. Keep the stacks topped up." :
-                "They got tired of waiting. The items are back in stock.", !served);
+            if (!shift.Waiting) CancelDrag();
+            SyncLine();
+            shift.Next();
+            RefreshStock();
+            UpdateClock();
+            if (served != null) SetFeedback($"Sale complete   /   +${shift.LastSale} including ${shift.LastTip} in tips");
+            else SetFeedback("A fan left the counter. Unsold items stay in stock.", true);
+            if (shift.Finished) closeDelay = .85f;
         }
 
         private void MerchHelp()
@@ -353,8 +370,8 @@ namespace LastExit
             ShowPopup("Merch table paused", p =>
             {
                 p.Add(Text("Open a box to put its items on the table. Click again to restock when the stack runs low."));
-                p.Add(Text("Drag each item into the bag. Click a line above the bag to remove one item. Drag the bag to the fan to sell."));
-                p.Add(Text("Click a waiting fan to switch orders. Everyone has a clock. Strong shows mean bigger tips on exact orders and smaller discounts for equal-value swaps."));
+                p.Add(Text("Drag each item into the bag. Click an item at the top to put it back. Drag the bag to the fan to sell."));
+                p.Add(Text("Fans join from the left and move right as spots open. Each clock starts on arrival. Serve anyone in line. Green tickets accept the bag. Strong shows mean bigger tips on exact orders and smaller discounts for equal-value swaps."));
                 p.Add(Text("A wrong handoff costs 5 seconds. At zero the fan leaves and the goods go back into stock."));
                 p.Add(Button("Resume", ClosePopup, true));
                 p.Add(Button("Settings", Settings));

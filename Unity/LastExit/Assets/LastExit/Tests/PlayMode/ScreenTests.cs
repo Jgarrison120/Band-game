@@ -14,7 +14,7 @@ public sealed class ScreenTests
     private int[] originalUnlocks;
     [SetUp] public void SetupGarage()
     {
-        rideKeys = Catalog.Load().vehicles.Select(v => "LastExit.Ride." + v.id).ToArray();
+        rideKeys = Catalog.Load().vehicles.Select(v => "LastExit.Ride." + v.id).Concat(new[] { RouteMap.DetailKey }).ToArray();
         originalUnlocks = rideKeys.Select(k => PlayerPrefs.GetInt(k, -1)).ToArray();
         foreach (string key in rideKeys) PlayerPrefs.DeleteKey(key);
     }
@@ -63,6 +63,15 @@ public sealed class ScreenTests
             Assert.That(root.Query<Button>().ToList().First(b => b.text == "Booking").enabledInHierarchy, Is.False);
             Press(root, "Next"); yield return null; yield return null;
             Assert.That(root.Query(className: "portrait-choice").ToList().Count, Is.EqualTo(8));
+            foreach (var genre in game.Data.genres)
+            {
+                root.Q<DropdownField>("player-genre").value = genre.name;
+                yield return null; yield return null;
+                var portraits = root.Query<Image>(className: "portrait").ToList();
+                Assert.That(portraits.Where(img => img.image.name == "crew-" + genre.id)
+                    .Select(img => img.uv).Distinct().Count(), Is.EqualTo(8));
+                Capture(target, "last-exit-portraits-" + genre.id);
+            }
             root.Q<TextField>("player-name").value = "Riley";
             PressNamed(root, "portrait-5"); root.Q<DropdownField>("player-genre").value = "Folk";
             root.Q<DropdownField>("player-role").value = "Bass";
@@ -78,18 +87,30 @@ public sealed class ScreenTests
             Press(root, "Next"); PressNamed(root, "vehicle-wagon");
             yield return null; yield return null; Fits(root); Capture(target, "last-exit-setup-country");
             Press(root, "Next"); yield return null; yield return null;
-            Assert.That(root.Query(className: "route-choice").ToList().Count, Is.EqualTo(3));
-            Assert.That(root.Query<Button>().ToList().First(b => b.text == "Next").enabledInHierarchy, Is.False);
-            Assert.That(root.Query<PlacematFrame>().ToList().Single().IsUnrolling, Is.True);
-            yield return new WaitForSecondsRealtime(1.25f);
-            Assert.That(root.Query<PlacematFrame>().ToList().Single().IsUnrolling, Is.False);
-            Fits(root); Capture(target, "last-exit-route-picker");
-            PressNamed(root, "route-choice-1"); Press(root, "Next"); PressNamed(root, "contract-theater");
+            Assert.That(root.Q(className: "booking-steps").Query<Button>().ToList().Select(b => b.text),
+                Is.EqualTo(new[] { "Band", "Character", "Bandmate", "Country", "Booking" }));
+            Assert.That(root.Q<PlacematFrame>(), Is.Null);
+            PressNamed(root, "contract-theater");
             yield return null; yield return null; Fits(root); Capture(target, "last-exit-setup-booking");
-            Press(root, "Route"); yield return null; yield return null;
-            Assert.That(root.Q<Button>("route-choice-1").ClassListContains("selected"));
+            Press(root, "Book the tour");
+            if (root.Q(className: "modal") != null) Press(root, "Replace and start");
+            yield return null; yield return null;
+            Assert.That(game.Run.phase, Is.EqualTo("route"));
+            Assert.That(root.Query(className: "route-choice").ToList().Count, Is.EqualTo(3));
+            Assert.That(root.Q<PlacematFrame>().IsUnrolling);
+            Assert.That(root.Q<PlacematFrame>().worldBound.size, Is.EqualTo(root.worldBound.size));
+            yield return new WaitForSecondsRealtime(1.25f);
+            Assert.That(root.Q<PlacematFrame>().IsUnrolling, Is.False);
+            Fits(root); Capture(target, "last-exit-route-picker");
+            var pending = Checkpoint.Load(game.Data);
+            Assert.That(pending.routeOptions.Select(r => r.id), Is.EqualTo(game.Run.routeOptions.Select(r => r.id)));
+            Press(root, "Main menu"); Press(root, "CONTINUE"); yield return null; yield return null;
+            Assert.That(root.Q<PlacematFrame>().IsUnrolling, Is.False);
+            root.Q<Button>("route-choice-1").Focus(); yield return null; yield return null;
             Capture(target, "last-exit-route-selected");
-            Press(root, "Next"); game.BeginTour(); yield return null; yield return null;
+            PressNamed(root, "route-choice-1"); yield return null; yield return null;
+            Assert.That(game.Run.phase, Is.EqualTo("map"));
+            Assert.That(game.Run.routeName, Is.EqualTo(pending.routeOptions[1].name));
             Assert.That(game.Run.name, Is.EqualTo("Satellite Kids"));
             Assert.That(game.Run.vehicle, Is.EqualTo("wagon")); Assert.That(game.Run.contract, Is.EqualTo("theater"));
             Assert.That(game.Run.nodes.Last().abbr, Is.EqualTo("NY")); Assert.That(game.Run.mapOpened, Is.True);
@@ -185,16 +206,13 @@ public sealed class ScreenTests
             yield return null; yield return null; Fits(root);
             Press(root, "Next"); Assert.That(root.Q<Button>("vehicle-bus").enabledInHierarchy, Is.False); PressNamed(root, "vehicle-van");
             yield return null; yield return null; Fits(root); Capture(target, "last-exit-small-country");
-            Press(root, "Next"); PressNamed(root, "route-choice-2"); Press(root, "Country");
+            Press(root, "Next"); PressNamed(root, "contract-club"); Press(root, "Country");
             PressNamed(root, "country-CA");
             Assert.That(root.Query<Button>().ToList().First(b => b.text == "Booking").enabledInHierarchy, Is.False);
             Assert.That(root.Q<Button>("vehicle-van").ClassListContains("selected"));
-            Press(root, "Next");
-            Assert.That(root.Query<Button>().ToList().First(b => b.text == "Next").enabledInHierarchy, Is.False);
-            PressNamed(root, "route-choice-0"); yield return null; yield return null; Fits(root);
             Press(root, "Next"); PressNamed(root, "contract-festival");
             yield return null; yield return null; Fits(root); Capture(target, "last-exit-small-booking");
-            Assert.That(root.Q<Label>(className: "booking-summary").text, Does.Contain("Vancouver"));
+            Assert.That(root.Q<Label>(className: "booking-summary").text, Does.Contain("Canada"));
         }
         finally
         {
@@ -390,31 +408,59 @@ public sealed class ScreenTests
             }
             PressNamed(root, "event-sell"); yield return new WaitForSecondsRealtime(.8f);
             Fits(root); Capture(target, "last-exit-merch-start");
+            var firstFace = root.Q<Image>("customer-0");
+            Assert.That(root.Query<Image>(className: "customer").ToList().Count, Is.EqualTo(1));
+            Assert.That(firstFace.worldBound.center.x, Is.GreaterThan(root.worldBound.width * .8f));
+            yield return new WaitForSecondsRealtime(3);
+            Assert.That(root.Q<Image>("customer-0"), Is.SameAs(firstFace));
+            Assert.That(root.Q("customer-1"), Is.Not.Null);
+            Capture(target, "last-exit-merch-arriving");
+            yield return new WaitForSecondsRealtime(10.5f);
             for (int i = 0; i < 4; i++) PressNamed(root, "box-" + i);
             yield return null; yield return null;
             Capture(target, "last-exit-merch-counter");
-            Assert.That(root.Q(className: "fan-queue").childCount, Is.EqualTo(4));
+            var faces = root.Query<Image>(className: "customer").ToList();
+            Assert.That(faces.Count, Is.EqualTo(5));
+            var art = faces.Select(face => (face.image, face.uv)).ToArray();
+            var bounds = faces.Select(face => face.worldBound).ToArray();
+            Assert.That(art.Distinct().Count(), Is.EqualTo(5));
+            Assert.That(bounds.All(b => b.height > 100 && b.width > 100));
+            for (int i = 1; i < faces.Count; i++) Assert.That(bounds[i].xMax, Is.LessThanOrEqualTo(bounds[i-1].xMin));
+            void SameFaces()
+            {
+                Assert.That(root.Query<Image>(className: "customer").ToList(), Is.EqualTo(faces));
+                Assert.That(faces.Select(face => (face.image, face.uv)), Is.EqualTo(art));
+                Assert.That(faces.Select(face => face.worldBound), Is.EqualTo(bounds));
+            }
             PressNamed(root, "fan-1"); PressNamed(root, "fan-0"); yield return null;
+            SameFaces();
             var bag = root.Q("bag");
             int wanted = System.Array.FindIndex(Merch.Goods, g => root.Q<Label>(className: "ticket").text.StartsWith(g.name));
             int wrong = (wanted + 1) % 4;
-            Rect face = root.Q<Image>("customer").uv;
             Drag(root.Q("pile-" + wrong), bag); yield return null;
             Assert.That(root.Q("bag-contents").ClassListContains("wrong-item"));
-            Assert.That(root.Q<Image>("customer").image.name, Is.EqualTo("merch-upset"));
-            Assert.That(root.Q<Image>("customer").uv, Is.EqualTo(face));
+            SameFaces();
             yield return null; Capture(target, "last-exit-merch-wrong");
-            Drag(bag, root.Q("customer")); yield return null;
+            Drag(bag, faces[0]); yield return null;
+            SameFaces();
             Assert.That(root.Q<Label>(className: "shift-feedback").text, Does.Contain("Wrong order"));
             PressNamed(root, "remove-" + wrong);
             Drag(root.Q("pile-" + wanted), bag); yield return null; yield return null;
             Assert.That(bag.ClassListContains("bag-ready"), Is.True);
-            Assert.That(root.Q<Image>("customer").image.name, Is.EqualTo("merch-customers"));
-            Assert.That(root.Q<Image>("customer").uv, Is.EqualTo(face));
+            SameFaces();
             Capture(target, "last-exit-merch-packed");
-            Drag(bag, root.Q("customer"));
-            yield return new WaitForSecondsRealtime(1.8f);
-            Assert.That(root.Q<Label>(className: "ticket").text, Does.Contain("+"));
+            PressNamed(root, "fan-3");
+            Drag(bag, faces[0]); yield return null; yield return null;
+            yield return new WaitForSecondsRealtime(.4f);
+            Assert.That(root.Q("fan-0"), Is.Null);
+            Assert.That(root.Q("fan-3").enabledInHierarchy);
+            for (int j = 1; j < faces.Count; j++)
+            {
+                Assert.That(root.Q<Image>("customer-" + j), Is.SameAs(faces[j]));
+                Assert.That((faces[j].image, faces[j].uv), Is.EqualTo(art[j]));
+                Assert.That(faces[j].worldBound.center.x, Is.EqualTo(bounds[j-1].center.x).Within(1));
+            }
+            Capture(target, "last-exit-merch-served");
             Assert.That(Checkpoint.Load(game.Data).cash, Is.EqualTo(tour.cash));
             Press(root, "Help & pause"); Press(root, "Resume");
             Press(root, "End shift"); Press(root, "Pack up"); yield return null; yield return null;
@@ -432,7 +478,7 @@ public sealed class ScreenTests
             PressNamed(root, "box-0"); yield return null; yield return null;
             Fits(root); Capture(target, "last-exit-merch-small");
             Drag(root.Q("pile-0"), root.Q("bag"));
-            Drag(root.Q("bag"), root.Q("customer"));
+            Drag(root.Q("bag"), root.Q("customer-0"));
             yield return new WaitForSecondsRealtime(1.1f);
             Press(root, "Back to review"); yield return null; yield return null;
             Assert.That(root.Query<Button>().ToList().Any(b => b.text == "Work the table"), Is.False);
@@ -451,20 +497,21 @@ public sealed class ScreenTests
             PressNamed(root, "box-0"); PressNamed(root, "box-1"); yield return null; yield return null;
             int first = root.Q<Label>(className: "ticket").text.StartsWith("Record") ? 0 : 1;
             bag = root.Q("bag");
-            Drag(root.Q("pile-" + first), bag); Drag(bag, root.Q("customer"));
+            Drag(root.Q("pile-" + first), bag); Drag(bag, root.Q("customer-0"));
             yield return new WaitForSecondsRealtime(1.8f);
-            Assert.That(root.Q<Label>(className: "ticket").text, Does.Contain("$20"));
-            face = root.Q<Image>("customer").uv;
+            Assert.That(root.Q("fan-1").Q<Label>(className: "patience-text").text, Does.Contain("$20"));
+            var tradingFan = root.Q<Image>("customer-1");
+            var original = (tradingFan.image, tradingFan.uv);
             for (int i = 0; i < 4; i++)
             {
                 if (i == 2) PressNamed(root, "box-1");
                 Drag(root.Q("pile-1"), bag); yield return null;
-                Assert.That(root.Q<Image>("customer").uv, Is.EqualTo(face));
+                Assert.That((tradingFan.image, tradingFan.uv), Is.EqualTo(original));
             }
             Assert.That(root.Q<Label>(className: "shift-feedback").text, Does.Contain("$18"));
-            Assert.That(root.Q<Image>("customer").image.name, Is.EqualTo("merch-customers"));
+            Assert.That(root.Q<Image>("customer-1"), Is.SameAs(tradingFan));
             yield return null; Capture(target, "last-exit-merch-trade");
-            Drag(bag, root.Q("customer")); yield return null;
+            Drag(bag, tradingFan); yield return null;
             Press(root, "End shift"); Press(root, "Pack up");
             var trade = Checkpoint.Load(game.Data);
             Assert.That(trade.cash, Is.EqualTo(startCash + Merch.Goods[first].value + 18));
@@ -675,9 +722,28 @@ public sealed class ScreenTests
             yield return null; yield return null; Fits(root); Capture(target, "last-exit-setup-starter");
             Press(root, "Next"); yield return null; yield return null; Fits(root);
             Press(root, "Next"); yield return null; yield return null; Fits(root);
-            PressNamed(root, "route-choice-0"); Press(root, "Next"); yield return null; yield return null;
-            // BeginTour uses the same command as the booking button, without replacing a user's existing checkpoint through a confirmation dialog.
-            game.BeginTour(); yield return null; yield return null; Fits(root); Capture(target, "last-exit-map");
+            game.BeginTour(); yield return new WaitForSecondsRealtime(1.25f);
+            PressNamed(root, "route-choice-0"); yield return null; yield return null; Fits(root);
+            int previous = 0;
+            string[] levels = { "light", "medium", "packed" };
+            for (int level = 0; level < levels.Length; level++)
+            {
+                Press(root, "Settings");
+                root.Q<DropdownField>("map-detail").index = level;
+                Assert.That(RouteMap.SavedDetail, Is.EqualTo(level));
+                Press(root, "Close");
+                yield return null; yield return null;
+                int count = root.Query<Image>(className: "map-print").ToList().Count(x => x.resolvedStyle.display != DisplayStyle.None);
+                Assert.That(count, Is.GreaterThan(previous));
+                previous = count;
+                Capture(target, "last-exit-map-" + levels[level]);
+            }
+            Press(root, "Settings");
+            root.Q<DropdownField>("map-detail").value = "Medium";
+            Press(root, "Close");
+            yield return null; yield return null;
+            Assert.That(root.Q<Image>(className: "pin-face").image.name, Is.EqualTo("map-pins"));
+            Capture(target, "last-exit-map");
             Assert.That(game.Run.crew.Count, Is.EqualTo(3));
             Assert.That(game.Run.crew.All(m => m.genre == "rock"));
             Assert.That(root.ClassListContains("map-mode"), Is.True);
@@ -723,6 +789,16 @@ public sealed class ScreenTests
             game.RenderTour(); yield return null; yield return null; Fits(root);
             var show = game.Run.nodes.First(n => n.type == "show"); game.Run.pos = show.id;
             game.RenderTour(); yield return null; yield return null; Fits(root);
+            var setlist = root.Q<DropdownField>("show-setlist");
+            for (int i = 0; i < game.Run.tracks.Count; i++)
+            {
+                setlist.index = i;
+                var song = game.Data.Track(game.Run.tracks[i]);
+                Assert.That(setlist.value, Does.Contain(song.title));
+                Assert.That(setlist.value, Does.Contain(game.Data.Genre(song.genre).name));
+                Assert.That(game.Rules.Selected(game.Run).id, Is.EqualTo(song.id));
+            }
+            yield return null; yield return null;
             Capture(target, "last-exit-soundcheck"); Press(root, "Start set"); yield return null; yield return null; Fits(root);
             Press(root, "Pause"); double atPause = game.SongTime;
             yield return new WaitForSecondsRealtime(.1f);

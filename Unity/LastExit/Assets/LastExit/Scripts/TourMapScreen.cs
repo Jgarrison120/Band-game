@@ -21,13 +21,17 @@ namespace LastExit
             {
                 if (stop.id != Run.pos && stop.depth <= current.depth && !Run.path.Contains(stop.id)) continue;
                 bool next = current.links.Contains(stop.id), allowed = Rules.CanTravel(Run, stop.id);
-                string symbol = stop.type == "show" ? "♪" : stop.type == "shop" ? "$" : stop.type == "event" ? "?" : stop.type == "start" ? "●" : "★";
-                var pin = Button(symbol, () => { if (popup != null) return; if (allowed) Travel(stop.id); else if (next) Mutate(() => Rules.MissFinale(Run, stop.id)); }, false, next);
+                int icon = stop.type switch { "start" => 0, "show" => 1, "shop" => 2, "event" => 3, _ => 4 };
+                if (stop.id == Run.pos && stop.type != "start") icon = 5;
+                var pin = Button("", () => { if (popup != null) return; if (allowed) Travel(stop.id); else if (next) Mutate(() => Rules.MissFinale(Run, stop.id)); }, false, next);
                 pin.name = "tour-stop-" + stop.id; pin.tooltip = "";
                 pin.AddToClassList("map-stop"); pin.EnableInClassList("next-stop", next);
                 pin.EnableInClassList("current-stop", stop.id == Run.pos); pin.EnableInClassList("visited-stop", Run.path.Contains(stop.id));
                 pin.EnableInClassList("locked-stop", next && !allowed);
                 if (!next) pin.pickingMode = PickingMode.Ignore;
+                var face = Art("map-pins", "pin-face");
+                face.uv = new Rect(icon % 3 / 3f, icon < 3 ? .5f : 0, 1f / 3, .5f);
+                pin.Add(face);
                 var badge = Text(stop.depth.ToString("00"), "stop-number"); badge.pickingMode = PickingMode.Ignore; pin.Add(badge);
                 if (next)
                 {

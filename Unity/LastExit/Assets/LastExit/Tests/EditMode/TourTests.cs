@@ -271,7 +271,11 @@ public sealed class TourTests
                     starts.Add(route.nodes[0].city);
                     Assert.That(route.stops, Is.InRange(10, 15)); Assert.That(route.nodes.Last().depth, Is.EqualTo(route.stops));
                     Assert.That(route.nodes.Count(n => n.type == "final"), Is.EqualTo(1));
-                    Assert.That(route.nodes.GroupBy(n => n.depth).Count(g => g.Count() > 1), Is.LessThanOrEqualTo(3));
+                    var forks = route.nodes.GroupBy(n => n.depth).Where(g => g.Count() > 1).ToList();
+                    Assert.That(forks.Count, Is.GreaterThanOrEqualTo(5));
+                    Assert.That(forks.All(g => g.Key >= 2 && g.Key <= route.stops - 2));
+                    Assert.That(forks.All(g => g.Select(n => n.type).Distinct().Count() == g.Count()));
+                    Assert.That(route.nodes.Skip(1).All(n => route.nodes.Any(from => from.links.Contains(n.id))));
                     Assert.That(route.nodes[0].type, Is.EqualTo("start"));
                     foreach (var node in route.nodes)
                     {
@@ -362,7 +366,7 @@ public sealed class TourTests
         Assert.That(shift.HandOver(), Is.False);
         Assert.That(shift.Seconds, Is.EqualTo(MerchShift.Patience - 5));
         shift.Remove(1); Assert.That(shift.HandOver());
-        shift.Next(); shift.Pack(1); shift.Tick(shift.Seconds + 1);
+        shift.Tick(1); shift.Next(); shift.Pack(1); shift.Tick(shift.Seconds + 1);
         Assert.That(shift.Lost, Is.EqualTo(1)); Assert.That(shift.Bag.Sum(), Is.Zero);
         Assert.That(shift.Stock[1], Is.EqualTo(8));
         shift.Next();
@@ -504,6 +508,41 @@ public sealed class TourTests
         Assert.That(loaded.merch, Is.EqualTo(tour.merch));
     }
 
+    [Test] public void WalkInsKeepTheShiftOpenAndUseTheWholePortraitPool()
+    {
+        var tour = Fresh();
+        tour.pos = tour.nodes.First(n => n.type == "event").id;
+        tour.nodes[tour.pos].encounter = "merch";
+        tour.phase = "stop";
+        var faces = new System.Collections.Generic.HashSet<int>();
+        var gaps = new System.Collections.Generic.HashSet<float>();
+        for (int seed = 0; seed < 40; seed++)
+        {
+            var shift = new MerchShift(tour, seed);
+            shift.Next();
+            shift.Tick(1.5f);
+            Assert.That(shift.Line.Count, Is.EqualTo(1));
+            shift.Tick(2);
+            Assert.That(shift.Line.Count, Is.EqualTo(2));
+            gaps.Add(shift.Line[1].seconds - shift.Line[0].seconds);
+            shift.Tick(11);
+            foreach (var fan in shift.Line) faces.Add(fan.portrait);
+            shift.Tick(60);
+            Assert.That(shift.Finished && shift.Lost == 5);
+        }
+        Assert.That(faces.Count, Is.EqualTo(15));
+        Assert.That(gaps.Count, Is.GreaterThan(5));
+        var fast = new MerchShift(tour, 12);
+        fast.Next();
+        int item = System.Array.IndexOf(fast.Order, 1);
+        fast.Restock(item); fast.Pack(item);
+        Assert.That(fast.HandOver());
+        Assert.That(fast.Line.Count, Is.Zero);
+        Assert.That(fast.Finished, Is.False);
+        fast.Tick(.8f); fast.Next();
+        Assert.That(fast.Waiting);
+    }
+
     [Test] public void FiveFansKeepSeparateClocksAndShowQualityAffectsTheTill()
     {
         var tour = Fresh();
@@ -512,15 +551,21 @@ public sealed class TourTests
         tour.recap = new ShowRecap { notes = 40, hits = 0, crowd = 0, pay = -30 };
         var bad = new MerchShift(tour, 10);
         bad.Next();
-        Assert.That(bad.Line.Count, Is.EqualTo(5));
+        Assert.That(bad.Line.Count, Is.EqualTo(1));
         var first = bad.Active;
+        bad.Tick(14);
+        Assert.That(bad.Line.Count, Is.EqualTo(5));
+        Assert.That(bad.Line.Select(f => f.portrait).Distinct().Count(), Is.EqualTo(5));
+        Assert.That(first.seconds, Is.EqualTo(bad.Limit - 14));
+        Assert.That(bad.Line[1].seconds, Is.GreaterThan(first.seconds));
         Assert.That(bad.Select(bad.Line[2]));
         float seconds = bad.Seconds;
         bad.HandOver();
         Assert.That(bad.Seconds, Is.EqualTo(seconds - 5));
-        Assert.That(first.seconds, Is.EqualTo(bad.Limit));
+        Assert.That(first.seconds, Is.EqualTo(bad.Limit - 14));
         bad.Tick(first.seconds);
-        Assert.That(bad.Lost, Is.EqualTo(1));
+        Assert.That(bad.Line.Contains(first), Is.False);
+        bad.Next();
         Assert.That(bad.Waiting);
         tour.recap = new ShowRecap { notes = 40, hits = 40, crowd = 100, pay = 120 };
         int tips = 0;

@@ -130,7 +130,11 @@ namespace LastExit
                 {
                     if (!File.Exists(file)) continue;
                     Tour run = JsonUtility.FromJson<Tour>(File.ReadAllText(file));
-                    if (run == null || run.version != 1 || run.nodes == null || run.pos < 0 || run.pos >= run.nodes.Count ||
+                    if (run == null || run.version != 1 || run.nodes == null ||
+                        (run.phase == "route"
+                            ? run.routeOptions == null || run.routeOptions.Count != 3 ||
+                              run.routeOptions.Any(r => r.country != run.country || r.nodes == null || r.nodes.Count == 0)
+                            : run.pos < 0 || run.pos >= run.nodes.Count) ||
                         run.crew == null || run.crew.Count == 0 || !data.countries.Any(c => c.id == run.country) ||
                         !data.vehicles.Any(v => v.id == run.vehicle) || run.tracks == null ||
                         run.tracks.Any(id => !data.tracks.Any(t => t.id == id))) continue;

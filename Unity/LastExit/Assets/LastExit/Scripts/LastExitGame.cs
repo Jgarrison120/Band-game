@@ -86,19 +86,19 @@ namespace LastExit
         }
         private Image Portrait(Musician m)
         {
-            var image = Art("portraits/" + m.genre, "portrait");
-            image.uv = new Rect((m.portrait % 4) * .25f, m.portrait < 4 ? .5f : 0, .25f, .5f);
+            var image = Art("portraits/crew-" + m.genre, "portrait");
+            image.uv = new Rect((m.portrait % 4) * .25f + .003f, (m.portrait < 4 ? .5f : 0) + .006f, .244f, .488f);
             image.scaleMode = ScaleMode.ScaleAndCrop; return image;
         }
         private void Display(string name, string title, string subtitle = "")
         {
-            StopPreview(); HideStopCard(); ScreenName = name; root.EnableInClassList("map-mode", name == "map"); screen.Clear();
+            StopPreview(); HideStopCard(); ScreenName = name; root.EnableInClassList("map-mode", name == "map" || name == "routes"); screen.Clear();
             root.EnableInClassList("opening-mode", name == "menu");
-            bool booking = name == "setup" || name == "routes";
+            bool booking = name == "setup";
             root.EnableInClassList("setup-mode", booking);
             bool roadside = name == "inventory" || name == "soundcheck" || name == "shop" || name == "event" || name == "merch" || name == "travel" || name == "after-show";
             root.EnableInClassList("shop-mode", roadside);
-            if (booking || name == "map" || name == "menu" || roadside) return;
+            if (booking || name == "routes" || name == "map" || name == "menu" || roadside) return;
             var heading = Element("heading");
             var copy = Element("heading-copy"); copy.Add(Text(subtitle.ToUpperInvariant(), "eyebrow")); copy.Add(Text(title, "title")); heading.Add(copy);
             if (Run != null && name != "menu" && name != "setup")
@@ -158,7 +158,7 @@ namespace LastExit
             actions.Add(Button("NEW TOUR", () =>
             {
                 draftVehicle = "van"; setupStep = 0; characterConfirmed = false; draftPartner = -1; draftCandidates = null;
-                countryConfirmed = false; draftRoutes = null; draftRoute = -1; draftMapOpened = false; Setup();
+                countryConfirmed = false; Setup();
             }, true));
             actions.Add(Button("CONTINUE", RenderTour, false, Run != null && Run.phase != "won" && Run.phase != "lost"));
             actions.Add(Button("PRACTICE", Practice));
@@ -173,18 +173,17 @@ namespace LastExit
             if (!Garage.Unlocked(draftVehicle)) draftVehicle = "van";
             if (draftMode == "normal" && (!characterConfirmed || !ValidPartner()))
             { setupStep = characterConfirmed ? 2 : 1; Setup(); return; }
-            if (!countryConfirmed || !ValidRoute()) { setupStep = countryConfirmed ? (draftMode == "normal" ? 4 : 2) : (draftMode == "normal" ? 3 : 1); Setup(); return; }
-            Run = Rules.NewTour(draftName, draftCountry, draftVehicle, draftMode, draftGenre, draftContract,
-                draftMode == "normal" ? DraftPlayer() : null, draftMode == "normal" ? draftCandidates[draftPartner] : null, draftRoutes[draftRoute]);
-            Run.mapOpened = draftMapOpened;
-            Save(); RenderTour();
+            if (!countryConfirmed) { setupStep = draftMode == "normal" ? 3 : 1; Setup(); return; }
+            Run = Rules.BookTour(draftName, draftCountry, draftVehicle, draftMode, draftGenre, draftContract,
+                draftMode == "normal" ? DraftPlayer() : null, draftMode == "normal" ? draftCandidates[draftPartner] : null);
+            RenderTour();
         }
         public void RenderTour()
         {
             if (Run == null) { Menu(); return; }
             if (Run.recap != null && (Run.phase == "result" || Run.phase == "lost" || Run.phase == "encore"))
             { AfterShow(); return; }
-            if (Run.phase == "route") { InternationalRoutePicker(); return; }
+            if (Run.phase == "route") { RoutePicker(); return; }
             if (Run.phase == "map") { Map(); return; }
             if (Run.phase == "won" || Run.phase == "lost" || Run.phase == "encore") { Report(); return; }
             var n = Rules.Current(Run);
@@ -294,7 +293,8 @@ namespace LastExit
             var panel = BackstagePage("soundcheck", Run.phase == "warmup" ? "WARM-UP" : "SOUNDCHECK");
             var title = Text(Rules.Selected(Run).title, "case-title"); panel.Add(title);
             var tracks = Run.tracks.Select(id => Data.Track(id)).ToList();
-            var dropdown = new DropdownField("Setlist", tracks.Select(t => t.title).ToList(), tracks.FindIndex(t => t.id == Rules.Selected(Run).id));
+            var dropdown = new DropdownField("Setlist", tracks.Select(t => t.title + "  /  " + Data.Genre(t.genre).name).ToList(),
+                tracks.FindIndex(t => t.id == Rules.Selected(Run).id)) { name = "show-setlist" };
             var venue = Text(VenueDescription()); panel.Add(dropdown); panel.Add(venue);
             bool ready = Run.Performers.Any();
             string Level() => ready ? $"Difficulty {RhythmSession.Level(Run, Rules.Selected(Run)) + 1}/5   /   {Rules.Chemistry(Run).name}" : "No playable lineup";
@@ -599,6 +599,13 @@ namespace LastExit
                 volume.RegisterValueChangedCallback(e => { audioSource.volume = e.newValue; Mix(); PlayerPrefs.SetFloat("LastExit.Volume", e.newValue); }); p.Add(volume);
                 var mute = new Toggle("Mute") { value = audioSource.mute };
                 mute.RegisterValueChangedCallback(e => { audioSource.mute = e.newValue; Mix(); PlayerPrefs.SetInt("LastExit.Mute", e.newValue ? 1 : 0); }); p.Add(mute);
+                var detail = new DropdownField("Placemat drawings", new List<string> { "Light", "Medium", "Packed" }, RouteMap.SavedDetail) { name = "map-detail" };
+                detail.RegisterValueChangedCallback(_ =>
+                {
+                    PlayerPrefs.SetInt(RouteMap.DetailKey, detail.index);
+                    screen.Q<RouteMap>()?.SetDetail(detail.index);
+                });
+                p.Add(detail);
                 var movement = new Toggle("Animate intro, crowd, travel & map") { value = motion };
                 movement.RegisterValueChangedCallback(e => { motion = e.newValue; PlayerPrefs.SetInt("LastExit.Motion", motion ? 1 : 0); }); p.Add(movement);
                 p.Add(Button("Exit game", () => ShowPopup("Exit Last Exit?", box =>
@@ -614,7 +621,7 @@ namespace LastExit
         {
             ShowPopup("How to tour", p => Paged(p, new[]
             {
-                "Choose a country, then one of three itineraries before your first stop. Follow connected dates across the placemat. Drives cost fuel and stamina; hitting $0 ends the tour.",
+                "Choose a country and book your contract. Pick a route on the placemat and follow connected stops. Drives cost fuel and stamina. Running out of cash ends the tour.",
                 "Shows earn cash and fans. Every musician gets one lane. Space belongs to drums. Hit notes on the gold line; green also counts. Use cards once per set.",
                 "Members bring one song. Learn more from Detours and music stores. Match the venue’s preferred genres for better door pay and fans.",
                 "Get merch at The Press or Detours. Work the table after a show or on a merch Detour. Open boxes, drag items to the bag, then drag the bag to the fan.",

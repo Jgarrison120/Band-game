@@ -47,6 +47,25 @@ namespace LastExit
         public Tour NewTour(string name, string country, string vehicle, string mode, string genre, string contract,
             Musician player = null, Musician bandmate = null, TourRoute route = null)
         {
+            var run = CreateBand(name, country, vehicle, mode, genre, contract, player, bandmate);
+            var selected = route ?? RouteOptions(country, 1)[0];
+            if (selected.country != country) throw new ArgumentException("Choose a route in the selected country.");
+            AssignRoute(run, selected);
+            return run;
+        }
+
+        public Tour BookTour(string name, string country, string vehicle, string mode, string genre, string contract,
+            Musician player = null, Musician bandmate = null)
+        {
+            var run = CreateBand(name, country, vehicle, mode, genre, contract, player, bandmate);
+            run.phase = "route";
+            run.routeOptions = RouteOptions(country);
+            return run;
+        }
+
+        private Tour CreateBand(string name, string country, string vehicle, string mode, string genre, string contract,
+            Musician player, Musician bandmate)
+        {
             if (mode == "normal" && (player == null || !player.isPlayer || bandmate == null || bandmate.isPlayer ||
                 string.Equals(player.name, bandmate.name, StringComparison.OrdinalIgnoreCase)))
                 throw new ArgumentException("Normal mode needs your main character and a selected bandmate.");
@@ -54,9 +73,6 @@ namespace LastExit
                 country = country, vehicle = vehicle, mode = mode, contract = contract };
             run.capacity = Data.Vehicle(vehicle).seats;
             if (vehicle == "van") Array.Fill(run.merch, 10);
-            var selected = route ?? RouteOptions(country, 1)[0];
-            if (selected.country != country) throw new ArgumentException("Choose a route in the selected country.");
-            AssignRoute(run, selected);
             if (mode == "normal")
                 run.crew.AddRange(new[] { Clone(player), Clone(bandmate) });
             else foreach (int id in Shuffle(Enumerable.Range(0, Data.members.Length)).Take(3))
