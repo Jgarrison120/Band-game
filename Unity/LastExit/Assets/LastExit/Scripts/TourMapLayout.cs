@@ -7,14 +7,15 @@ namespace LastExit
     public static class TourMapLayout
     {
         // Positions are illustrative. Keep the saved geography and travel costs separate from marker spacing.
-        public static Dictionary<int, Vector2> SpaceStops(IList<Stop> stops, Func<Stop, Vector2> project, Rect area, int current, ISet<int> next)
+        public static Dictionary<int, Vector2> SpaceStops(IList<Stop> stops, Func<Stop, Vector2> project, Rect area)
         {
             int count = stops.Count;
             var desired = new Vector2[count]; var positions = new Vector2[count]; var radii = new float[count];
             for (int i = 0; i < count; i++)
             {
                 desired[i] = positions[i] = project(stops[i]);
-                radii[i] = next.Contains(stops[i].id) ? 25 : stops[i].id == current ? 23 : 18;
+                // Keep the geometry stable as the selected vehicle advances.
+                radii[i] = 24;
             }
             // Open each fork across the direction of travel, including two venues in one city.
             // Keep the city coordinates for distance calculations and the route preview.
@@ -25,12 +26,12 @@ namespace LastExit
                 for (int i = 1; i < count - 1; i++)
                 {
                     Vector2 aim = Vector2.Lerp(first, last, (float)stops[i].depth / stops[count - 1].depth);
-                    desired[i] = positions[i] = Vector2.Lerp(desired[i], aim, .35f);
+                    desired[i] = positions[i] = Vector2.Lerp(desired[i], aim, .64f);
                     if (stops[i].depth != stops[i - 1].depth) continue;
                     Vector2 delta = desired[i] - desired[i - 1];
                     Vector2 middle = (desired[i] + desired[i - 1]) * .5f;
                     float offset = Vector2.Dot(delta, across);
-                    Vector2 side = across * Mathf.Sign(offset) * Mathf.Clamp(Mathf.Abs(offset) * .5f, 35, 55);
+                    Vector2 side = across * Mathf.Sign(offset) * Mathf.Clamp(Mathf.Abs(offset) * .5f, 42, 62);
                     desired[i - 1] = positions[i - 1] = middle - side;
                     desired[i] = positions[i] = middle + side;
                 }

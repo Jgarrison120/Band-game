@@ -45,7 +45,7 @@ namespace LastExit
         private RouteMap(string id)
         {
             country = MapAtlas.Load().Country(id); AddToClassList("placemat-board");
-            style.backgroundImage = new StyleBackground(Resources.Load<Texture2D>("LastExit/Art/diner-placemat-fullscreen"));
+            style.backgroundImage = new StyleBackground(Resources.Load<Texture2D>("LastExit/Art/placemat-paper"));
             var points = country.regions.Where(r => id != "US" || (r.abbr != "AK" && r.abbr != "HI"))
                 .SelectMany(r => r.polygons).SelectMany(p => p.points).ToArray();
             countryBounds = Rect.MinMaxRect(points.Min(p => p.x), points.Min(p => p.y), points.Max(p => p.x), points.Max(p => p.y));
@@ -64,7 +64,7 @@ namespace LastExit
         { markers[element] = stop; Add(element); PlaceAnchors(); }
         private Vector2 Position(Vector2 point, string region = null)
         {
-            float bottom = run != null ? 68 : 120;
+            float bottom = run != null ? 118 : 156;
             if (country.id == "US" && (region == "AK" || region == "HI"))
             {
                 Rect source = region == "AK" ? new Rect(45, 292, 155, 117) : new Rect(190, 360, 78, 48);
@@ -72,35 +72,51 @@ namespace LastExit
                 Rect inset = region == "AK" ? new Rect(38, contentRect.height - bottom + 68 - 132 * s, 150 * s, 90 * s) : new Rect(201 * s, contentRect.height - bottom + 68 - 95 * s, 78 * s, 47 * s);
                 return inset.position + new Vector2((point.x - source.x) / source.width * inset.width, (point.y - source.y) / source.height * inset.height);
             }
-            var target = new Rect(46, 108, Mathf.Max(1, contentRect.width - 92), Mathf.Max(1, contentRect.height - 108 - bottom));
+            var target = new Rect(68, 154, Mathf.Max(1, contentRect.width - 136), Mathf.Max(1, contentRect.height - 154 - bottom));
             return target.position + new Vector2((point.x - countryBounds.x) / countryBounds.width * target.width,
                 (point.y - countryBounds.y) / countryBounds.height * target.height);
         }
         private void PlaceAnchors()
         {
             if (float.IsNaN(contentRect.width) || float.IsNaN(contentRect.height) || contentRect.width <= 0 || contentRect.height <= 0) return;
-            foreach (var pair in anchors)
-            { Vector2 p = LabelPosition(pair.Value, anchorRegions[pair.Key]); pair.Key.style.left = p.x; pair.Key.style.top = p.y; }
             if (run != null)
             {
                 stopPositions = TourMapLayout.SpaceStops(run.nodes, n => Position(MapAtlas.Position(n, run.country, run.mapLayoutVersion)),
-                    new Rect(35, 103, Mathf.Max(100, contentRect.width - 70), Mathf.Max(100, contentRect.height - 162)), run.pos,
-                    new HashSet<int>(run.nodes[run.pos].links));
+                    new Rect(34, 120, Mathf.Max(100, contentRect.width - 68), Mathf.Max(100, contentRect.height - 204)));
                 foreach (var pair in markers)
                 {
                     if (!stopPositions.TryGetValue(pair.Value.id, out var point)) continue;
                     pair.Key.style.left = point.x; pair.Key.style.top = point.y;
                 }
             }
+            foreach (var pair in anchors)
+            {
+                Vector2 p = LabelPosition(pair.Value, anchorRegions[pair.Key]);
+                pair.Key.style.left = p.x;
+                pair.Key.style.top = p.y;
+            }
+            if (vehiclePin != null && stopPositions.TryGetValue(run.pos, out var here))
+                LocateVehicle(here);
             PlaceIllustrations();
             MarkDirtyRepaint();
         }
         private Vector2 LabelPosition(Vector2 point, string region)
         {
             var p = Position(point, region);
-            float inset = run == null ? 30 : 18;
+            float inset = 33;
             p.x = Mathf.Clamp(p.x, inset, Mathf.Max(inset, contentRect.width - inset));
             p.y = Mathf.Clamp(p.y, 96, Mathf.Max(96, contentRect.height - (run == null ? 113 : 25)));
+            if (region == null || run == null) return p;
+            // Nudge a covered abbreviation toward open space close to its state.
+            Vector2 center = p + new Vector2(0, 7);
+            for (int i = 0; i < 28; i++)
+            {
+                float angle = i * 2.4f;
+                Vector2 test = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (Mathf.Sqrt(i) * 7.5f);
+                if (test.x < inset || test.x > contentRect.width - inset || test.y < 111 || test.y > contentRect.height - 80) continue;
+                if (!stopPositions.Values.Any(pin => (pin - test).sqrMagnitude < 37 * 37))
+                    return test - new Vector2(0, 7);
+            }
             return p;
         }
         private Vector2 RegionLabel(MapRegion region)
@@ -134,7 +150,7 @@ namespace LastExit
             foreach (var region in country.regions)
             {
                 p.fillColor = index++ % 2 == 0 ? new Color(.64f, .37f, .23f, .10f) : new Color(.45f, .23f, .14f, .045f);
-                p.strokeColor = new Color(.45f, .26f, .17f, .65f); p.lineWidth = .8f;
+                p.strokeColor = new Color(.37f, .22f, .14f, .76f); p.lineWidth = 1.1f;
                 foreach (var polygon in region.polygons)
                 {
                     if (polygon.points.Length < 3) continue;
@@ -149,7 +165,7 @@ namespace LastExit
                 var label = RegionLabel(region); if (label == region.label) continue;
                 p.BeginPath(); p.MoveTo(Position(region.label, region.abbr)); p.LineTo(LabelPosition(label, region.abbr) + new Vector2(-9, 6)); p.Stroke();
             }
-            DrawLandmarks(p);
+            DrawChecks(p);
             if (run != null)
             {
                 DrawTour(p);
@@ -187,39 +203,125 @@ namespace LastExit
                 }
             }
         }
+        // Per-cell centers on the transparent pin sheet, measured from the top left.
+        public static Image Pin(string type)
+        {
+            int icon = type switch
+            {
+                "show" or "final" => 0, "shop" => 1, "event" => 2, "start" => 3,
+                "wagon" => 5, "hybrid" => 6, "pickup" => 7, "rv" => 8, "bus" => 9, _ => 4
+            };
+            float x = 186 + icon % 4 * 357, y = 194 + icon / 4 * 350;
+            var image = new Image {
+                image = Resources.Load<Texture2D>("LastExit/Art/placemat-pins"),
+                uv = new Rect((x - 174) / 1448, 1 - (y + 174) / 1086, 348f / 1448, 348f / 1086),
+                pickingMode = PickingMode.Ignore
+            };
+            image.AddToClassList("pin-face");
+            return image;
+        }
+
+        private VisualElement vehiclePin;
+        private static readonly Color Biro = new Color(.10f, .15f, .39f, .80f);
+        private static readonly Color Crayon = new Color(.81f, .06f, .055f, .93f);
+
+        public void AddVehicle()
+        {
+            vehiclePin = new VisualElement { name = "vehicle-pin", pickingMode = PickingMode.Ignore };
+            vehiclePin.AddToClassList("vehicle-pin");
+            vehiclePin.generateVisualContent += context =>
+            {
+                var p = context.painter2D;
+                p.strokeColor = Biro;
+                for (int pass = 0; pass < 3; pass++)
+                {
+                    p.lineWidth = pass == 0 ? 1.7f : .85f;
+                    p.BeginPath();
+                    for (int i = 0; i <= 52; i++)
+                    {
+                        float a = i * .13f + pass * 2;
+                        float r = 31 + pass * 1.6f + 1.4f * Mathf.Sin(a * 2 + pass) + .6f * Mathf.Cos(5 * a);
+                        Vector2 point = new Vector2(38, 38) + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
+                        if (i == 0) p.MoveTo(point); else p.LineTo(point);
+                    }
+                    p.Stroke();
+                }
+            };
+            vehiclePin.Add(Pin(run.vehicle));
+            Add(vehiclePin);
+            if (stopPositions.TryGetValue(run.pos, out var current)) LocateVehicle(current);
+        }
+
+        private void LocateVehicle(Vector2 position)
+        {
+            vehiclePin.style.left = position.x - 38;
+            vehiclePin.style.top = position.y - 38;
+        }
+
+        public System.Collections.IEnumerator MovePin(Stop destination)
+        {
+            if (vehiclePin == null || !stopPositions.ContainsKey(destination.id)) yield break;
+            this.Q(className: "map-toolbar").SetEnabled(false);
+            float start = Time.unscaledTime;
+            while (true)
+            {
+                float t = Mathf.SmoothStep(0, 1, (Time.unscaledTime - start) / .48f);
+                LocateVehicle(Bend(stopPositions[run.pos], stopPositions[destination.id], t));
+                if (t >= 1) break;
+                yield return null;
+            }
+        }
+
         private void DrawTour(Painter2D p)
         {
             if (stopPositions.Count == 0) return;
-            Vector2 At(Stop stop) => stopPositions.TryGetValue(stop.id, out var point) ? point : Position(MapAtlas.Position(stop, run.country, run.mapLayoutVersion));
-            int currentDepth = run.nodes[run.pos].depth;
-            Color pencil = new Color(.29f, .27f, .24f, .72f), nextInk = new Color(.12f, .35f, .49f, .98f);
-            // Draw the actual forks and reunions rather than a line through each date's midpoint.
-            foreach (var stop in run.nodes.Where(n => n.depth > currentDepth))
+            // Draw the whole network with the same pen. Only the saved drive gets red ink.
+            foreach (var stop in run.nodes)
             foreach (int id in stop.links)
             {
-                Vector2 a = At(stop), b = At(run.nodes[id]);
-                Curve(p, a, b, pencil, 2.2f, id);
-                Vector2 direction = (b - a).normalized, normal = new Vector2(-direction.y, direction.x);
-                Vector2 center = (a + b) / 2 + normal * Mathf.Min(9, (b - a).magnitude * .06f);
-                p.strokeColor = pencil; p.lineWidth = 1.7f; p.BeginPath();
-                p.MoveTo(center - direction * 5 + normal * 4); p.LineTo(center);
-                p.LineTo(center - direction * 5 - normal * 4); p.Stroke();
+                Vector2 a = stopPositions[stop.id], b = stopPositions[id];
+                Curve(p, a, b, Biro, 2.2f, id);
+                Vector2 direction = (b - a).normalized, normal = Vector2.Perpendicular(direction);
+                Vector2 center = Bend(a, b, .53f);
+                p.strokeColor = Biro; p.lineWidth = 1.6f; p.BeginPath();
+                p.MoveTo(center - direction * 6 + normal * 3); p.LineTo(center);
+                p.LineTo(center - direction * 5 - normal * 3.5f); p.Stroke();
             }
             for (int i = 1; i < run.path.Count; i++)
-                Curve(p, At(run.nodes[run.path[i - 1]]), At(run.nodes[run.path[i]]), Ink[0], 3.8f, i);
-            foreach (int id in run.nodes[run.pos].links) Curve(p, At(run.nodes[run.pos]), At(run.nodes[id]), nextInk, 3.8f, id);
+            {
+                Vector2 a = stopPositions[run.path[i - 1]], b = stopPositions[run.path[i]];
+                Curve(p, a, b, Crayon, 5f, i);
+                // Broken fine strokes along the waxy edges of the crayon.
+                Vector2 normal = Vector2.Perpendicular(b - a).normalized;
+                p.strokeColor = new Color(.79f, .075f, .04f, .58f); p.lineWidth = .9f;
+                p.BeginPath();
+                for (int k = 1; k < 26; k++)
+                {
+                    float side = k % 2 == 0 ? -1 : 1;
+                    Vector2 offset = normal * side * (2.3f + Mathf.Sin(k * 2.4f + i));
+                    p.MoveTo(Bend(a, b, k / 28f) + offset);
+                    p.LineTo(Bend(a, b, (k + 1.6f) / 28f) + offset + normal * .6f);
+                }
+                p.Stroke();
+            }
         }
+
+        private static Vector2 Bend(Vector2 a, Vector2 b, float t)
+        {
+            Vector2 d = b - a;
+            return Vector2.Lerp(a, b, t) + Vector2.Perpendicular(d).normalized *
+                (4 * t * (1 - t) * Mathf.Min(14, d.magnitude * .095f));
+        }
+
         private static void Curve(Painter2D p, Vector2 a, Vector2 b, Color color, float width, int seed)
         {
-            Vector2 delta = b - a;
-            Vector2 control = (a + b) / 2 + new Vector2(-delta.y, delta.x).normalized * Mathf.Min(18, delta.magnitude * .12f);
             for (int pass = 0; pass < 2; pass++)
             {
                 var ink = color; ink.a *= pass == 0 ? .86f : .24f; p.strokeColor = ink; p.lineWidth = width * (pass == 0 ? .78f : 1.05f);
                 p.BeginPath(); p.MoveTo(a);
                 for (int k = 1; k <= 16; k++)
                 {
-                    float t = k / 16f; Vector2 q = Vector2.Lerp(Vector2.Lerp(a, control, t), Vector2.Lerp(control, b, t), t);
+                    float t = k / 16f; Vector2 q = Bend(a, b, t);
                     q += new Vector2(Mathf.Sin(k * .9f + seed), Mathf.Cos(k * .7f + seed)) * (pass == 0 ? .22f : .55f) * Mathf.Sin(t * Mathf.PI);
                     p.LineTo(q);
                 }
@@ -243,25 +345,25 @@ namespace LastExit
                 p.Stroke();
             }
         }
-        private void DrawLandmarks(Painter2D painter)
+        private void DrawChecks(Painter2D p)
         {
-            string[] doodles = country.id == "US" ? new[] { "WA:needle", "CA:bridge", "AZ:cactus", "CO:mountain", "TX:alamo", "SD:rushmore", "MO:arch", "IL:tower", "TN:guitar", "NY:torch", "FL:rocket", "AK:mountain", "HI:palm" } :
-                new[] { "BC:mountain", "AB:mountain", "ON:needle", "QC:castle", "NS:lighthouse", "NL:lighthouse", "YT:mountain" };
-            float scale = Mathf.Min(contentRect.width / 900, contentRect.height / 440);
-            foreach (string entry in doodles)
+            p.fillColor = new Color(.60f, .12f, .075f, .58f);
+            p.BeginPath();
+            for (int x = 28; x < contentRect.width - 31; x += 5)
             {
-                var parts = entry.Split(':'); var region = country.regions.First(r => r.abbr == parts[0]);
-                Vector2 center = Position(region.label + new Vector2(-13, -17), region.abbr);
-                if (printBounds.Any(rect => rect.Overlaps(new Rect(center.x - 22, center.y - 22, 44, 44)))) continue;
-                MapDoodles.Draw(painter, center, parts[1], Mathf.Clamp(scale, .55f, 1.2f));
+                int y = 83 + (x % 2) * 5;
+                p.MoveTo(new Vector2(x, y)); p.LineTo(new Vector2(x + 5, y));
+                p.LineTo(new Vector2(x + 5, y + 5)); p.LineTo(new Vector2(x, y + 5)); p.ClosePath();
             }
+            p.Fill();
         }
     }
 
     public sealed class PlacematFrame : VisualElement
     {
         public bool IsUnrolling { get; private set; }
-        private readonly VisualElement viewport, roll;
+        private readonly VisualElement viewport, shadow;
+        private readonly Image roll;
         private readonly RouteMap board;
         private float started = -1, progress;
         private readonly IVisualElementScheduledItem animation;
@@ -269,30 +371,75 @@ namespace LastExit
         {
             this.board = board; AddToClassList("map-frame");
             viewport = new VisualElement(); viewport.AddToClassList("paper-viewport"); Add(viewport); viewport.Add(board);
-            roll = new VisualElement { pickingMode = PickingMode.Ignore }; roll.AddToClassList("paper-roll"); Add(roll);
-            for (int i = 0; i < 7; i++)
-            {
-                var strip = new VisualElement(); strip.style.flexGrow = 1;
-                strip.style.backgroundColor = new Color(.42f + i * .07f, .32f + i * .07f, .2f + i * .07f); roll.Add(strip);
-            }
-            IsUnrolling = unroll; progress = unroll ? 0 : 1;
+            IsUnrolling = unroll;
+            progress = unroll ? 0 : 1;
             RegisterCallback<GeometryChangedEvent>(_ => LayoutPaper());
-            animation = schedule.Execute(Tick).Every(16); if (!unroll) animation.Pause();
+            if (!unroll) return;
+            shadow = new VisualElement { pickingMode = PickingMode.Ignore };
+            shadow.style.position = Position.Absolute;
+            shadow.generateVisualContent += DrawShadow;
+            Add(shadow);
+            roll = new Image {
+                image = Resources.Load<Texture2D>("LastExit/Art/placemat-roll"),
+                pickingMode = PickingMode.Ignore, scaleMode = ScaleMode.StretchToFill,
+                // The cylinder occupies the center band of the transparent artwork.
+                uv = Rect.MinMaxRect(0, .27f, 1, .75f)
+            };
+            roll.AddToClassList("paper-roll");
+            Add(roll);
+            animation = schedule.Execute(Tick).Every(16);
         }
+
+        private void DrawShadow(MeshGenerationContext context)
+        {
+            var p = context.painter2D;
+            var size = shadow.contentRect.size;
+            for (int i = 0; i < 16; i++)
+            {
+                float inset = size.x * i / 48;
+                p.strokeColor = new Color(.16f, .065f, .015f, (i + 1) * .0045f);
+                p.lineWidth = size.x - 2 * inset;
+                p.BeginPath(); p.MoveTo(new Vector2(size.x / 2, 0));
+                p.LineTo(new Vector2(size.x / 2, size.y)); p.Stroke();
+            }
+        }
+
         private void LayoutPaper()
         {
-            board.style.width = contentRect.width; board.style.height = contentRect.height;
-            viewport.style.width = Mathf.Max(1, contentRect.width * progress);
-            roll.style.left = Mathf.Max(0, contentRect.width * progress - 14);
-            roll.style.display = IsUnrolling ? DisplayStyle.Flex : DisplayStyle.None;
+            float w = contentRect.width, h = contentRect.height;
+            if (w <= 0 || h <= 0) return;
+            board.style.width = w; board.style.height = h;
+            if (!IsUnrolling) { viewport.style.width = w; return; }
+
+            // Remaining paper occupies a circular cross-section. Radius falls with
+            // the square root of the wound length, then the final curl falls flat.
+            float radius = .087f * h * Mathf.Sqrt(1 - progress);
+            float turn = (w / (.087f * h)) * 2 * (1 - Mathf.Sqrt(1 - progress));
+            float seam = radius + (w - radius) * progress;
+            float diameter = 2 * radius * (1 + .025f * Mathf.Sin(turn));
+            viewport.style.width = seam;
+            roll.style.width = h;
+            roll.style.height = diameter;
+            roll.style.left = seam - h / 2;
+            roll.style.top = (h - diameter) / 2;
+            shadow.style.left = seam - diameter * .86f;
+            shadow.style.width = diameter * 1.52f;
+            shadow.style.top = h * .018f;
+            shadow.style.height = h * .965f;
         }
+
         private void Tick()
         {
-            if (contentRect.width <= 0) return;
+            if (!(contentRect.width > 0)) return;
             if (started < 0) started = Time.realtimeSinceStartup;
-            float t = Mathf.Clamp01((Time.realtimeSinceStartup - started) / 1.1f);
-            progress = 1 - Mathf.Pow(1 - t, 3); IsUnrolling = t < 1;
-            LayoutPaper(); if (!IsUnrolling) animation.Pause();
+            float t = Mathf.Clamp01((Time.realtimeSinceStartup - started) / 1.55f);
+            progress = Mathf.SmoothStep(0, 1, t);
+            IsUnrolling = t < 1;
+            LayoutPaper();
+            if (IsUnrolling) return;
+            animation.Pause();
+            roll.RemoveFromHierarchy();
+            shadow.RemoveFromHierarchy();
         }
     }
 }

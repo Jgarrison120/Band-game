@@ -19,20 +19,20 @@ namespace LastExit
             if (!Run.mapOpened) { Run.mapOpened = true; Save(); }
             foreach (var stop in Run.nodes)
             {
-                if (stop.id != Run.pos && stop.depth <= current.depth && !Run.path.Contains(stop.id)) continue;
                 bool next = current.links.Contains(stop.id), allowed = Rules.CanTravel(Run, stop.id);
-                int icon = stop.type switch { "start" => 0, "show" => 1, "shop" => 2, "event" => 3, _ => 4 };
-                if (stop.id == Run.pos && stop.type != "start") icon = 5;
-                var pin = Button("", () => { if (popup != null) return; if (allowed) Travel(stop.id); else if (next) Mutate(() => Rules.MissFinale(Run, stop.id)); }, false, next);
+                var pin = Button("", () => { if (popup != null || transition || activeMap.IsUnrolling) return; if (allowed) Travel(stop.id); else if (next) Mutate(() => Rules.MissFinale(Run, stop.id)); }, false, next);
                 pin.name = "tour-stop-" + stop.id; pin.tooltip = "";
                 pin.AddToClassList("map-stop"); pin.EnableInClassList("next-stop", next);
                 pin.EnableInClassList("current-stop", stop.id == Run.pos); pin.EnableInClassList("visited-stop", Run.path.Contains(stop.id));
                 pin.EnableInClassList("locked-stop", next && !allowed);
                 if (!next) pin.pickingMode = PickingMode.Ignore;
-                var face = Art("map-pins", "pin-face");
-                face.uv = new Rect(icon % 3 / 3f, icon < 3 ? .5f : 0, 1f / 3, .5f);
-                pin.Add(face);
-                var badge = Text(stop.depth.ToString("00"), "stop-number"); badge.pickingMode = PickingMode.Ignore; pin.Add(badge);
+                pin.Add(RouteMap.Pin(stop.type));
+                if (stop.type == "final")
+                {
+                    var badge = Text("FINALE", "finish-tag");
+                    badge.pickingMode = PickingMode.Ignore;
+                    pin.Add(badge);
+                }
                 if (next)
                 {
                     pin.RegisterCallback<PointerEnterEvent>(_ => ShowStopCard(stop, pin));
@@ -42,6 +42,7 @@ namespace LastExit
                 }
                 board.AddStop(pin, stop);
             }
+            board.AddVehicle();
             // Keep the printed header on the paper itself, including during the unroll.
             var toolbar = Element("map-toolbar"); board.Add(toolbar);
             toolbar.Add(Art("dds-dinner-logo", "dinner-logo"));
@@ -64,11 +65,11 @@ namespace LastExit
             if (Rules.AtDesk(Run)) links.Add(Button("Final booking desk", BookingDesk, true));
             links.Add(Button("Settings", Settings)); links.Add(Button("Main menu", Menu));
             var rule = Element("map-print-rule"); rule.pickingMode = PickingMode.Ignore; toolbar.Add(rule);
-            var hint = Text("★  Hover a highlighted stop for details. Click the stop to travel.  ★", "map-instruction"); hint.pickingMode = PickingMode.Ignore; board.Add(hint);
+            var hint = Text("★   Follow a blue arrow from your ride. Click the next stop to travel.   ★", "map-instruction"); hint.pickingMode = PickingMode.Ignore; board.Add(hint);
         }
         private void ShowStopCard(Stop stop, Button pin)
         {
-            if (popup != null) return;
+            if (popup != null || transition || activeMap.IsUnrolling) return;
             HideStopCard(); hoveredStop = stop.id;
             stopCard = Element("map-stop-card"); stopCard.name = "stop-hover-card"; stopCard.pickingMode = PickingMode.Ignore;
             void Line(string text, string classes)

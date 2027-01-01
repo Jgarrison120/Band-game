@@ -7,24 +7,25 @@ namespace LastExit
     public sealed partial class LastExitGame
     {
         private MerchShift shift;
+        public MerchShift CurrentShift => shift;
         private sealed class CounterSpot
         {
             public MerchShift.Fan fan;
-            public Button target;
+            public VisualElement target;
+            public Button bag, trade;
+            public Label packed;
             public Image portrait;
+            public MerchShift.Expression? mood;
             public Label ticket, time;
             public VisualElement fill;
         }
 
         private readonly System.Collections.Generic.List<CounterSpot> spots = new System.Collections.Generic.List<CounterSpot>();
-        private VisualElement counter, line, bagCard, bagTarget, dragged, dragSource;
-        private Label till, feedback;
+        private VisualElement counter, line, dragged, dragSource;
+        private Label till, feedback, register, shiftClock;
         private int pointer, movingItem;
         private float closeDelay;
-        private bool started;
         private readonly VisualElement[] piles = new VisualElement[4];
-        private readonly Button[] boxes = new Button[4];
-        private readonly bool[] opened = new bool[4];
 
         // The lower row of the prop sheet starts slightly above its midpoint.
         private Image MerchArt(string sheet, int index, string classes)
@@ -65,16 +66,24 @@ namespace LastExit
             Save();
             Display("merch", "");
             shift = new MerchShift(Run, UnityEngine.Random.Range(0, int.MaxValue));
-            started = false;
             closeDelay = 0;
             counter = Element("counter");
-            counter.style.backgroundImage = new StyleBackground(Resources.Load<Texture2D>("LastExit/Art/merch-venue"));
+            counter.style.backgroundImage = new StyleBackground(Resources.Load<Texture2D>("LastExit/Art/merch-checkout"));
             screen.Add(counter);
 
+            register = Text("", "register-amount");
+            counter.Add(register);
+            counter.RegisterCallback<GeometryChangedEvent>(e =>
+                register.style.fontSize = Mathf.Min(e.newRect.width * .018f, e.newRect.height * .037f));
+
+            var header = Element("merch-header");
+            counter.Add(header);
             var board = Element("shift-board");
             board.Add(Text("MERCH TABLE", "shift-title"));
             till = Text("", "shift-till"); board.Add(till);
-            counter.Add(board);
+            header.Add(board);
+            shiftClock = Text("1:00", "shift-clock");
+            header.Add(shiftClock);
             var controls = Element("row counter-actions");
             controls.Add(Button("Help & pause", MerchHelp));
             controls.Add(Button("End shift", () =>
@@ -85,8 +94,10 @@ namespace LastExit
                     p.Add(Button("Pack up", () => { ClosePopup(); CloseShift(); }, true));
                 });
             }));
-            counter.Add(controls);
+            header.Add(controls);
 
+            feedback = Text("", "shift-feedback");
+            header.Add(feedback);
             line = Element("fan-line"); counter.Add(line);
             spots.Clear();
             SyncLine();
@@ -95,42 +106,35 @@ namespace LastExit
             for (int i = 0; i < Merch.Goods.Length; i++)
             {
                 int index = i;
-                opened[i] = false;
-                var column = Element("merch-column");
                 var item = Merch.Goods[i];
-                column.Add(Text(item.name + "  $" + item.value, "item-stamp"));
-                piles[i] = Element("merch-pile");
-                piles[i].name = "pile-" + i;
-                Draggable(piles[i], i);
-                column.Add(piles[i]);
-                void OpenBox()
+                var pile = piles[i] = Element("merch-pile");
+                pile.name = "pile-" + i;
+                shelf.Add(pile);
+                var stocked = Art("merch-displays", "pile-image");
+                stocked.uv = DisplayUv(i, false);
+                pile.Add(stocked);
+                var stamp = Element("item-stamp");
+                Paper(stamp);
+                stamp.Add(Text("", "pile-count"));
+                stamp.Add(Text("", "pile-spares"));
+                pile.Add(stamp);
+                var refill = Button("", () =>
                 {
-                    if (!shift.Restock(index)) return;
-                    opened[index] = started = true;
+                    if (popup != null || shift == null || !shift.Restock(index)) return;
                     RefreshStock();
-                }
-                piles[i].RegisterCallback<ClickEvent>(e =>
-                {
-                    if (shift != null && shift.Table[index] == 0 && piles[index].worldBound.Contains(e.position)) OpenBox();
+                    SetFeedback(item.name + " restocked   /   " + shift.Table[index] + " on the table");
                 });
-                boxes[i] = Button("", OpenBox);
-                boxes[i].name = "box-" + i;
-                boxes[i].AddToClassList("merch-box");
-                column.Add(boxes[i]);
-                shelf.Add(column);
+                refill.name = "restock-" + i;
+                refill.AddToClassList("refill");
+                var tag = Art("merch-displays", "restock-art");
+                tag.uv = DisplayUv(i, true);
+                refill.Add(tag);
+                refill.Add(Text("", "refill-text"));
+                pile.Add(refill);
+                Draggable(pile, i);
             }
             counter.Add(shelf);
-            bagCard = Element("bag-card");
-            bagCard.name = "bag-contents";
-            counter.Add(bagCard);
-            bagTarget = Element("bag-target");
-            bagTarget.name = "bag";
-            bagTarget.Add(MerchArt("props", 2, "bag-image"));
-            Draggable(bagTarget, -1);
-            counter.Add(bagTarget);
-            feedback = Text("", "shift-feedback");
-            counter.Add(feedback);
-            shift.Next();
+            SetFeedback("DRAG MERCH INTO EACH BAG");
             RefreshStock();
             UpdateClock();
             root.Focus();
@@ -161,21 +165,41 @@ namespace LastExit
                 if (spots.Any(s => s.fan == fan)) continue;
                 var spot = new CounterSpot { fan = fan };
                 spots.Add(spot);
-                var button = Button("", () =>
-                {
-                    if (popup == null && shift != null && shift.Select(fan)) RefreshStock();
-                });
+                var button = spot.target = Element("fan-spot");
                 button.name = "fan-" + fan.number;
-                button.AddToClassList("fan-spot"); line.Add(button);
-                spot.target = button;
+                line.Add(button);
                 var card = Element("order-card"); Paper(card); button.Add(card);
                 spot.ticket = Text("", "ticket"); card.Add(spot.ticket);
                 spot.time = Text("", "patience-text"); card.Add(spot.time);
                 var track = Element("patience"); card.Add(track);
                 spot.fill = Element("patience-fill"); track.Add(spot.fill);
-                spot.portrait = Customer(fan.portrait);
+                spot.portrait = Art("fans-" + fan.Genre, "customer");
                 spot.portrait.name = "customer-" + fan.number;
-                button.Add(spot.portrait);
+                spot.portrait.scaleMode = ScaleMode.ScaleAndCrop;
+                var frame = Element("fan-frame");
+                button.Add(frame);
+                frame.Add(spot.portrait);
+                spot.bag = Button("", () =>
+                {
+                    if (popup != null || shift == null || fan.bag.Sum() == 0) return;
+                    shift.Unpack(fan);
+                    RefreshStock();
+                    SetFeedback("Bag emptied. Items returned to stock.");
+                });
+                spot.bag.name = "bag-" + fan.number;
+                spot.bag.AddToClassList("fan-bag");
+                spot.bag.Add(MerchArt("props", 2, "bag-image"));
+                spot.packed = Text("", "packed"); spot.bag.Add(spot.packed);
+                button.Add(spot.bag);
+                spot.trade = Button("", () =>
+                {
+                    if (popup != null || shift == null) return;
+                    if (shift.AcceptTrade(fan)) ResolveOrders(fan);
+                    else if (shift.LastCall) SetFeedback("Another ticket needs that stock. Click the bag to unpack.", true);
+                });
+                spot.trade.name = "trade-" + fan.number;
+                spot.trade.AddToClassList("trade-offer");
+                button.Add(spot.trade);
             }
             for (int i = 0; i < spots.Count; i++)
             {
@@ -191,77 +215,59 @@ namespace LastExit
             feedback.EnableInClassList("angry", angry);
         }
 
+        // The jar is narrower than the other displays. Keep each source rectangle
+        // inside its printed gutter, with the top row for stock and bottom for refills.
+        private static readonly int[] DisplayCuts = { 0, 470, 812, 1296, 1774 };
+        private static Rect DisplayUv(int item, bool refill) => Rect.MinMaxRect(
+            DisplayCuts[item] / 1774f, refill ? 0 : .5f, DisplayCuts[item + 1] / 1774f, refill ? .5f : 1);
+
         private void RefreshStock()
         {
             foreach (var spot in spots)
             {
                 var fan = spot.fan;
-                spot.ticket.text = Merch.List(fan.order);
-                spot.target.EnableInClassList("serving", fan == shift.Active);
-                spot.target.EnableInClassList("matched", MerchShift.Matches(shift.Stock, fan.order, shift.Bag));
+                var missing = fan.order.Select((qty, i) => System.Math.Max(0, qty - fan.bag[i])).ToArray();
+                bool swapping = fan.bag.Where((qty, i) => qty > fan.order[i]).Any();
+                spot.ticket.text = fan.Trade ? "Swap ready" : swapping ?
+                    $"Swap · ${Merch.Value(fan.order) - Merch.Value(fan.bag)} more" : Merch.List(missing);
+                spot.target.EnableInClassList("partial", fan.bag.Sum() > 0);
+                spot.packed.text = fan.bag.Sum() == 0 ? "" : "$" + Merch.Value(fan.bag);
+                spot.bag.tooltip = fan.bag.Sum() == 0 ? "Drop items here" : Merch.List(fan.bag) + " · Click to unpack";
+                spot.trade.style.display = fan.Trade ? DisplayStyle.Flex : DisplayStyle.None;
+                if (fan.Trade) spot.trade.text = "Swap $" + shift.Payout(fan);
             }
-            bagCard.Clear();
-            bagCard.Add(Text(shift.Trade ? $"BAG ${Merch.Value(shift.Bag)}   /   OFFER ${shift.Payout}" :
-                "IN THE BAG    /    $" + Merch.Value(shift.Bag), "bag-heading"));
-            bool empty = shift.Bag.Sum() == 0;
-            if (empty) bagCard.Add(Text("Drag items into the bag", "bag-hint"));
-            for (int i = 0; i < Merch.Goods.Length; i++)
+            for (int i = 0; i < piles.Length; i++)
             {
-                var item = Merch.Goods[i];
-                int count = shift.Table[i], reserve = shift.Reserve(i);
                 var pile = piles[i];
-                pile.Clear();
-                if (count > 0)
-                {
-                    pile.Add(MerchArt("goods", i, "pile-image"));
-                    pile.Add(Text("×" + count, "pile-count"));
-                }
-                else pile.Add(Text(reserve > 0 ? (opened[i] ? "Restock" : "Open box") :
-                    shift.Stock[i] > 0 ? "In bag" : "Sold out", "pile-empty"));
-                var box = boxes[i];
-                box.Clear();
-                box.Add(MerchArt("props", opened[i] ? 1 : 0, "box-image"));
-                box.Add(Text("Box ×" + reserve, "box-count"));
-                box.SetEnabled(reserve > 0 && shift.Space(i) > 0);
-                box.tooltip = item.name + " · " + reserve + " left in box";
-                if (shift.Bag[i] == 0) continue;
-                int index = i;
-                var remove = Button("−   " + item.name + " ×" + shift.Bag[i], () =>
-                {
-                    shift.Remove(index); RefreshStock();
-                });
-                remove.name = "remove-" + i;
-                remove.tooltip = "Remove one " + item.name.ToLowerInvariant();
-                bagCard.Add(remove);
+                int count = shift.Table[i], reserve = shift.Reserve(i);
+                bool canRefill = count == 0 && reserve > 0;
+                string status = count > 0 ? "Drag to bag" : canRefill ? "Restock" : shift.Stock[i] > 0 ? "In bags" : "Sold out";
+                var item = Merch.Goods[i];
+                pile.EnableInClassList("depleted", count == 0 && !canRefill);
+                pile.EnableInClassList("empty", count == 0);
+                pile.EnableInClassList("refillable", canRefill);
+                pile.Q<Label>(className: "pile-count").text = "$" + item.value + " × " + count;
+                pile.Q<Label>(className: "pile-spares").text = reserve + " spare";
+                var refill = pile.Q<Button>();
+                pile.tooltip = refill.tooltip = item.name + " · " + status;
+                refill.style.display = count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                refill.SetEnabled(canRefill);
+                // The illustrated tag already says RESTOCK. Only add a label for unavailable stock.
+                var notice = refill.Q<Label>(className: "refill-text");
+                notice.style.display = canRefill ? DisplayStyle.None : DisplayStyle.Flex;
+                notice.text = status;
             }
-            bagTarget.EnableInClassList("bag-ready", shift.Correct);
-            bool wrong = shift.Waiting && shift.WrongItem;
-            bagCard.EnableInClassList("wrong-item", wrong);
-            if (!shift.Waiting) return;
-            if (!started) SetFeedback($"Open a box to restock. Drag items into the bag, then drop it on any fan.   /   {shift.TipChance}% tip chance");
-            else if (wrong)
-                SetFeedback("Check the order. Drop the bag on a matching fan or click a packed item to take it out.", true);
-            else if (shift.Trade)
-                SetFeedback("Equal-value trade! Fan offers $" + shift.Payout + " after discount. Drag the bag to accept.");
-            else if (!empty)
-                SetFeedback(shift.Correct ? "Order ready! Drag the bag to the customer." :
-                    shift.HasShortage ? "Sold out! Match the requested price with other items." :
-                    "Check the order. Click a line in the bag list to remove one item.");
-            else
-                SetFeedback(shift.HasShortage ? "Sold out! Substitute other items for the exact dollar amount." :
-                    "Drag stock into the bag. Click a fan to switch orders or drop the bag on them.");
         }
 
         private void Draggable(VisualElement source, int item)
         {
-            bool bag = item < 0;
             source.RegisterCallback<PointerDownEvent>(e =>
             {
-                if (e.button != 0 || shift == null || !shift.Waiting || popup != null || dragged != null ||
-                    (bag ? shift.Bag.Sum() == 0 : shift.Table[item] == 0)) return;
+                if (e.button != 0 || shift == null || shift.Line.Count == 0 || popup != null ||
+                    dragged != null || shift.Table[item] == 0) return;
                 dragSource = source; pointer = e.pointerId; movingItem = item;
                 source.CapturePointer(pointer);
-                dragged = MerchArt(bag ? "props" : "goods", bag ? 2 : item, "merch-drag");
+                dragged = MerchArt("goods", item, "merch-drag");
                 counter.Add(dragged);
                 MoveGhost(e.position);
                 e.StopPropagation();
@@ -273,26 +279,20 @@ namespace LastExit
             source.RegisterCallback<PointerUpEvent>(e =>
             {
                 if (dragSource != source || pointer != e.pointerId) return;
-                var order = bag ? spots.FirstOrDefault(s => s.target.worldBound.Contains(e.position)) : null;
-                bool delivered = bag ? order != null : bagTarget.worldBound.Contains(e.position);
+                var spot = spots.FirstOrDefault(s => s.bag.worldBound.Contains(e.position));
                 CancelDrag();
-                if (!delivered || popup != null || shift == null || !shift.Waiting) return;
-                if (!bag)
-                {
-                    if (shift.Pack(item)) RefreshStock();
-                }
-                else if (shift.Select(order.fan))
-                {
-                    bool sold = shift.HandOver();
-                    if (sold || !shift.Waiting) ResolveOrders(sold ? order.fan : null);
-                    else
-                    {
-                        RefreshStock();
-                        SetFeedback("Wrong order! −5 seconds. Click an item in the bag list to take it out.", true);
-                        UpdateClock();
-                    }
-                }
                 e.StopPropagation();
+                if (spot == null || popup != null || shift == null) return;
+                var fan = spot.fan;
+                if (fan.Trade) { SetFeedback("Accept the swap or click this bag to empty it."); return; }
+                bool packed = shift.Drop(fan, item);
+                if (!shift.Line.Contains(fan)) { ResolveOrders(packed ? fan : null); return; }
+                RefreshStock();
+                UpdateClock();
+                if (!packed) SetFeedback(shift.LastCall ? "Over the order value! Check the ticket." :
+                    "Over the order value! −5 seconds. Check the ticket.", true);
+                else if (fan.Trade) SetFeedback($"Equal value! Accept the swap for ${shift.Payout(fan)} or click the bag to unpack.");
+                else SetFeedback("Packed " + Merch.List(fan.bag) + "   /   Click the bag to start over.");
             });
             source.RegisterCallback<PointerCaptureOutEvent>(e =>
             {
@@ -304,9 +304,14 @@ namespace LastExit
         {
             Vector2 local = counter.WorldToLocal(point);
             dragged.style.left = local.x - 45; dragged.style.top = local.y - 45;
-            if (movingItem >= 0) bagTarget.EnableInClassList("drop-here", bagTarget.worldBound.Contains(point));
-            else foreach (var spot in spots)
-                spot.target.EnableInClassList("drop-here", spot.target.worldBound.Contains(point));
+            foreach (var spot in spots)
+            {
+                var fan = spot.fan;
+                int remaining = Merch.Value(fan.order) - Merch.Value(fan.bag);
+                spot.target.EnableInClassList("wanted", fan.order[movingItem] > fan.bag[movingItem] &&
+                    Merch.Goods[movingItem].value <= remaining);
+                spot.bag.EnableInClassList("drop-here", spot.bag.worldBound.Contains(point));
+            }
         }
         private void CancelDrag()
         {
@@ -315,19 +320,44 @@ namespace LastExit
             dragSource = null;
             if (source.HasPointerCapture(pointer)) source.ReleasePointer(pointer);
             dragged.RemoveFromHierarchy(); dragged = null;
-            foreach (var spot in spots) spot.target.RemoveFromClassList("drop-here");
-            bagTarget.RemoveFromClassList("drop-here");
+            foreach (var spot in spots)
+            {
+                spot.target.RemoveFromClassList("wanted");
+                spot.bag.RemoveFromClassList("drop-here");
+            }
+        }
+
+        // The five columns are identities. Only change rows as this fan's patience falls.
+        private static Rect FaceUv(MerchShift.Fan fan, MerchShift.Expression mood)
+        {
+            int x = fan.Column;
+            int y = (int)mood;
+            float inset = fan.Genre == "punk" ? .002f : .004f;
+            return Rect.MinMaxRect(x / 5f + .005f, 1 - (y + 1) / 3f + inset,
+                (x + 1) / 5f - .005f, 1 - y / 3f - inset);
         }
 
         private void UpdateClock()
         {
-            till.text = $"${shift.Revenue} earned   /   ${shift.Tips} tips   /   {shift.Discount}% swaps";
+            int seconds = Mathf.CeilToInt(shift.TimeLeft);
+            shiftClock.text = $"{seconds / 60}:{seconds % 60:00}";
+            shiftClock.EnableInClassList("last-call", seconds <= 10);
+            register.text = "$" + shift.Revenue + ".00";
+            till.text = $"${shift.Tips} tips   /   {shift.TipChance}% tip chance   /   {shift.Discount}% swaps";
             foreach (var spot in spots)
             {
                 var fan = spot.fan;
-                spot.time.text = $"${Merch.Value(fan.order)}   /   {Mathf.CeilToInt(fan.seconds)}s";
+                spot.time.text = shift.LastCall ? $"${Merch.Value(fan.order)}   /   Last call" :
+                    $"${Merch.Value(fan.order)}   /   {Mathf.CeilToInt(fan.seconds)}s";
+                spot.fill.parent.style.visibility = shift.LastCall ? Visibility.Hidden : Visibility.Visible;
                 spot.fill.style.width = Length.Percent(100 * fan.seconds / shift.Limit);
-                spot.fill.EnableInClassList("urgent", fan.seconds <= 7);
+                var mood = shift.Mood(fan);
+                if (spot.mood == mood) continue;
+                spot.mood = mood;
+                spot.portrait.uv = FaceUv(fan, mood);
+                spot.portrait.MarkDirtyRepaint();
+                spot.fill.EnableInClassList("frustrated", mood == MerchShift.Expression.Frustrated);
+                spot.fill.EnableInClassList("urgent", mood == MerchShift.Expression.Furious);
             }
         }
 
@@ -339,13 +369,26 @@ namespace LastExit
                 if (closeDelay <= 0) CloseShift();
                 return;
             }
+            if (shift.LastCall) return;
             int arrived = shift.Arrived, lost = shift.Lost;
             shift.Tick(dt);
-            if (lost != shift.Lost) ResolveOrders(null);
+            if (shift.LastCall)
+            {
+                SyncLine();
+                RefreshStock();
+                UpdateClock();
+                if (shift.Finished)
+                {
+                    CancelDrag();
+                    SetFeedback("Table closed   /   " + shift.Summary);
+                    closeDelay = 1.2f;
+                }
+                else SetFeedback("LAST CALL   /   Finish the remaining orders");
+            }
+            else if (lost != shift.Lost) ResolveOrders(null);
             else if (arrived != shift.Arrived)
             {
                 SyncLine();
-                shift.Next();
                 RefreshStock();
                 UpdateClock();
             }
@@ -354,9 +397,8 @@ namespace LastExit
 
         private void ResolveOrders(MerchShift.Fan served)
         {
-            if (!shift.Waiting) CancelDrag();
+            if (shift.Line.Count == 0) CancelDrag();
             SyncLine();
-            shift.Next();
             RefreshStock();
             UpdateClock();
             if (served != null) SetFeedback($"Sale complete   /   +${shift.LastSale} including ${shift.LastTip} in tips");
@@ -369,10 +411,11 @@ namespace LastExit
             CancelDrag();
             ShowPopup("Merch table paused", p =>
             {
-                p.Add(Text("Open a box to put its items on the table. Click again to restock when the stack runs low."));
-                p.Add(Text("Drag each item into the bag. Click an item at the top to put it back. Drag the bag to the fan to sell."));
-                p.Add(Text("Fans join from the left and move right as spots open. Each clock starts on arrival. Serve anyone in line. Green tickets accept the bag. Strong shows mean bigger tips on exact orders and smaller discounts for equal-value swaps."));
-                p.Add(Text("A wrong handoff costs 5 seconds. At zero the fan leaves and the goods go back into stock."));
+                p.Add(Text("Fans arrive for 60 seconds. Stronger sets bring them faster. At zero, arrivals stop and patience freezes. Finish the remaining orders to close the table."));
+                p.Add(Text("Drag from the crate, jar, shirts or posters straight into a fan’s bag. Matching tickets light up. Each ticket shows what’s still needed. Exact orders sell automatically."));
+                p.Add(Text("Click any hanging RESTOCK tag to refill that display from your spare stock. The orange register shows your total including tips. Click a bag to return its items."));
+                p.Add(Text("Fans get frustrated at half patience and furious with 10% left. Going over the ticket price costs five seconds. Unfinished bags return to stock."));
+                p.Add(Text("Equal-value substitutions unlock a discounted Swap offer. Strong shows improve tips on exact orders and reduce swap discounts."));
                 p.Add(Button("Resume", ClosePopup, true));
                 p.Add(Button("Settings", Settings));
             });

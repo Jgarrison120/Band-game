@@ -242,7 +242,7 @@ namespace LastExit
             foreach (var v in Data.vehicles)
             {
                 bool unlocked = Garage.Unlocked(v.id);
-                var card = Choice(vehicles, "vehicle-" + v.id, v.perk, v.id == draftVehicle,
+                var card = Choice(vehicles, "vehicle-" + v.id, v.ability + " · " + v.perk, v.id == draftVehicle,
                     () => { if (unlocked) { draftVehicle = v.id; Setup(); } }, "vehicle-card");
                 Paper(card);
                 card.SetEnabled(unlocked);
@@ -251,7 +251,9 @@ namespace LastExit
                 var info = Element("vehicle-info"); card.Add(info);
                 info.Add(Text(v.name.ToUpperInvariant(), "vehicle-title"));
                 info.Add(Text($"{v.mpg} MPG  /  {v.seats} seats  /  {v.trunk} cargo", "vehicle-stats"));
-                info.Add(Text(unlocked ? (v.id == "van" ? v.perk : $"{v.speed} mph") : v.perk, "vehicle-stats"));
+                info.Add(Text($"{v.speed} mph  /  {v.StartingStock} of each item", "vehicle-stats"));
+                info.Add(Text(v.ability, "vehicle-stats vehicle-ability"));
+                if (!unlocked) info.Add(Text(v.perk, "vehicle-stats"));
                 MarkChoice(info, v.id == draftVehicle, unlocked ? "CHOOSE" : "LOCKED");
             }
         }

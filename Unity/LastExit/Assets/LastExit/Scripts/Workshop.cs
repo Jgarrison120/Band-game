@@ -8,8 +8,21 @@ namespace LastExit
         private void GaragePanel(VisualElement panel)
         {
             panel.Add(Text("CUSTOM SHOP", "case-title"));
-            panel.Add(Text("Parts stay with this ride for the tour. Stickers stack.", "muted"));
-            var list = Element("work-list"); panel.Add(list);
+            var hint = Text("", "muted");
+            panel.Add(hint);
+            var display = Element("garage-preview");
+            panel.Add(display);
+            void Preview(string id = null)
+            {
+                hint.text = id == null ? "Hover to preview. Parts stay fitted for the tour. Stickers stack." :
+                    "Preview   /   " + Garage.Parts.First(p => p.id == id).label;
+                display.Clear();
+                var ride = new VehicleView(Run.vehicle, id == null ? Run.mods : Run.mods.Append(id).ToList());
+                ride.StretchToParentSize();
+                display.Add(ride);
+            }
+            Preview();
+            var list = Element("work-list garage-list"); panel.Add(list);
             foreach (var part in Garage.Parts)
             {
                 bool fitted = Run.mods.Contains(part.id);
@@ -18,6 +31,11 @@ namespace LastExit
                     if (Garage.Install(Run, part.id)) { Save(); Inventory("garage"); }
                 }, false, !fitted && Run.cash > part.price);
                 button.name = "install-" + part.id;
+                if (!fitted)
+                {
+                    button.RegisterCallback<PointerEnterEvent>(_ => Preview(part.id));
+                    button.RegisterCallback<PointerLeaveEvent>(_ => Preview());
+                }
                 list.Add(button);
             }
         }
