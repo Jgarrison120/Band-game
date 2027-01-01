@@ -7,6 +7,8 @@ namespace LastExit
     public sealed partial class LastExitGame
     {
         private MerchShift shift;
+        private VisualElement queue;
+        private int waitingCount;
         private VisualElement counter, orderCard, bagCard, bagTarget, timerFill, dragged, dragSource;
         private Image customer;
         private Texture2D happyFans, upsetFans;
@@ -39,7 +41,7 @@ namespace LastExit
         private void MerchInventory(VisualElement panel)
         {
             panel.Add(Text("Merch stock", "section-title"));
-            panel.Add(Text("Buy singles or tens at The Press, or find merch at mystery stops. Sell before shows and at table events.", "muted"));
+            panel.Add(Text("Buy singles, fives or tens at The Press. Sell after shows and on Detours.", "muted"));
             for (int i = 0; i < Merch.Goods.Length; i++)
             {
                 var item = Merch.Goods[i];
@@ -130,6 +132,8 @@ namespace LastExit
             counter.Add(bagTarget);
             feedback = Text("", "shift-feedback");
             counter.Add(feedback);
+            queue = Element("fan-queue");
+            counter.Add(queue);
             BeginOrder();
             root.Focus();
         }
@@ -137,11 +141,28 @@ namespace LastExit
         private void BeginOrder()
         {
             shift.Next();
-            int ordinal = shift.Served + shift.Lost;
+            ShowOrders();
+        }
+
+        private void ShowOrders()
+        {
+            waitingCount = shift.Line.Count;
+            queue.Clear();
+            foreach (var fan in shift.Line.Where(f => f != shift.Active))
+            {
+                var button = Button("", () => { if (shift != null && shift.Select(fan)) ShowOrders(); });
+                button.name = "fan-" + fan.number;
+                button.userData = fan;
+                button.Add(MerchArt("customers", (firstFan + fan.number) % 4, "queue-face"));
+                button.Add(Text(Merch.List(fan.order), "queue-order"));
+                button.Add(Text("", "queue-time"));
+                queue.Add(button);
+            }
+            int ordinal = shift.Active.number;
             currentFan = (firstFan + ordinal) % 4;
             ticket.text = Merch.List(shift.Order) + "   /   $" + Merch.Value(shift.Order);
-            walk = motion ? .68f : 0;
-            customer.style.translate = new Translate(Length.Percent(motion ? -230 : 0), 0);
+            walk = motion && !started ? .68f : 0;
+            customer.style.translate = new Translate(Length.Percent(walk > 0 ? -230 : 0), 0);
             SetFeedback(shift.HasShortage ? "Sold out! Substitute other items for the exact dollar amount." :
                 started ? "Pack the order, then drag the bag to the customer." : "Click a box to stock the table and start the clock. Drag items into the bag.");
             RefreshStock();
@@ -206,7 +227,7 @@ namespace LastExit
                     "Check the order. Click a line in the bag list to remove one item.");
             else if (started)
                 SetFeedback(shift.HasShortage ? "Sold out! Substitute other items for the exact dollar amount." :
-                    "Drag a stocked item to the bag. Click a box to refill its stack.");
+                    "Drag stock into the bag. Click a fan to switch orders or drop the bag on them.");
         }
 
         private void Draggable(VisualElement source, int item)
@@ -230,9 +251,11 @@ namespace LastExit
             source.RegisterCallback<PointerUpEvent>(e =>
             {
                 if (dragSource != source || pointer != e.pointerId) return;
-                bool delivered = (bag ? customer : bagTarget).worldBound.Contains(e.position);
+                var order = bag ? queue.Children().FirstOrDefault(el => el.worldBound.Contains(e.position)) : null;
+                bool delivered = order != null || (bag ? customer : bagTarget).worldBound.Contains(e.position);
                 CancelDrag();
                 if (!delivered || popup != null || shift == null || !shift.Waiting) return;
+                if (order != null && shift.Select((MerchShift.Fan)order.userData)) ShowOrders();
                 if (!bag)
                 {
                     if (shift.Pack(item)) RefreshStock();
@@ -258,6 +281,8 @@ namespace LastExit
             dragged.style.left = local.x - 45; dragged.style.top = local.y - 45;
             var target = movingItem < 0 ? customer : bagTarget;
             target.EnableInClassList("drop-here", target.worldBound.Contains(point));
+            if (movingItem < 0)
+                foreach (var row in queue.Children()) row.EnableInClassList("drop-here", row.worldBound.Contains(point));
         }
         private void CancelDrag()
         {
@@ -266,16 +291,20 @@ namespace LastExit
             dragSource = null;
             if (source.HasPointerCapture(pointer)) source.ReleasePointer(pointer);
             dragged.RemoveFromHierarchy(); dragged = null;
+            foreach (var row in queue.Children()) row.RemoveFromClassList("drop-here");
             customer.RemoveFromClassList("drop-here");
             bagTarget.RemoveFromClassList("drop-here");
         }
 
         private void UpdateClock()
         {
-            timerText.text = started ? $"Patience   {Mathf.CeilToInt(shift.Seconds)}s" : "Open a box to start";
-            timerFill.style.width = Length.Percent(100 * shift.Seconds / MerchShift.Patience);
+            timerText.text = started ? $"Patience   {Mathf.CeilToInt(shift.Seconds)}s" : "Open a box to start  /  " + shift.TipChance + "% tip chance";
+            timerFill.style.width = Length.Percent(Mathf.Min(100, 100 * shift.Seconds / shift.Limit));
             timerFill.EnableInClassList("urgent", shift.Seconds <= 7);
-            till.text = $"Fan {shift.Served + shift.Lost + 1} / {MerchShift.Customers}    ·    " + "$" + shift.Revenue + " sold";
+            till.text = $"${shift.Revenue} earned   /   ${shift.Tips} tips   /   {shift.Discount}% swaps";
+            int index = 0;
+            foreach (var fan in shift.Line)
+                if (fan != shift.Active) queue[index++].Q<Label>(className: "queue-time").text = Mathf.CeilToInt(fan.seconds) + "s";
         }
 
         private void UpdateMerch(float dt)
@@ -302,14 +331,15 @@ namespace LastExit
             if (!started || !shift.Waiting) return;
             shift.Tick(dt);
             if (!shift.Waiting) Depart(false);
+            else if (waitingCount != shift.Line.Count) ShowOrders();
             else UpdateClock();
         }
 
         private void Depart(bool served)
         {
-            CancelDrag(); RefreshStock();
+            CancelDrag(); queue.Clear(); RefreshStock();
             walk = .95f;
-            ticket.text = served ? "Thanks!   +$" + shift.LastSale : "Forget it. I'm leaving!";
+            ticket.text = served ? "Thanks!   +$" + shift.LastSale + (shift.LastTip > 0 ? "  /  $" + shift.LastTip + " tip" : "") : "Forget it. I'm leaving!";
             timerText.text = served ? "Order complete" : "Time ran out";
             timerFill.style.width = Length.Percent(0);
             till.text = $"{shift.Served} served   ·   " + "$" + shift.Revenue + " sold";
@@ -324,7 +354,7 @@ namespace LastExit
             {
                 p.Add(Text("Open a box to put its items on the table. Click again to restock when the stack runs low."));
                 p.Add(Text("Drag each item into the bag. Click a line above the bag to remove one item. Drag the bag to the fan to sell."));
-                p.Add(Text("Exact orders pay full price. Equal-value swaps like three $5 stickers for a $15 record get a 10% discount rounded to whole dollars."));
+                p.Add(Text("Click a waiting fan to switch orders. Everyone has a clock. Strong shows mean bigger tips on exact orders and smaller discounts for equal-value swaps."));
                 p.Add(Text("A wrong handoff costs 5 seconds. At zero the fan leaves and the goods go back into stock."));
                 p.Add(Button("Resume", ClosePopup, true));
                 p.Add(Button("Settings", Settings));
@@ -338,11 +368,11 @@ namespace LastExit
             shift = null;
             if (finished.Settle(Run)) Save();
             RenderTour();
-            if (Run.phase == "stop" && popup == null)
+            if (Run.recap != null && popup == null)
                 ShowPopup("Table packed up", p =>
                 {
                     p.Add(Text(finished.Summary));
-                    p.Add(Button("Back to soundcheck", ClosePopup, true));
+                    p.Add(Button("Back to review", ClosePopup, true));
                 });
         }
     }

@@ -15,9 +15,11 @@ namespace LastExit
                 card.name = "band-member-" + i; card.tooltip = m.name + " · " + m.role + " · view member card";
                 card.AddToClassList("roster-card"); card.EnableInClassList("main-character", m.isPlayer);
                 card.Add(Portrait(m)); var summary = Element("roster-summary"); card.Add(summary);
-                summary.Add(Text(m.name + (m.isPlayer ? " · YOU" : ""), "roster-name"));
+                summary.Add(Text((string.IsNullOrEmpty(m.legend) ? "" : "★ ") + m.name + (m.isPlayer ? " · YOU" : ""), "roster-name"));
                 summary.Add(Text(m.role + " · " + Data.Genre(m.genre).name, "muted"));
-                summary.Add(m.injuredShows > 0 ? Text(m.Recovery, "chip") : Text("Stamina " + m.stamina + "/" + m.maxStamina, "muted"));
+                summary.Add(Text(m.Status, m.Ready ? "muted" : "chip"));
+                if (!recruiting && !hiringDrummer)
+                    summary.Add(Text($"Tune {m.equipped.tune}   /   Wear {100 - m.equipped.condition}%", "roster-gear"));
                 roster.Add(card);
             }
         }
@@ -35,6 +37,7 @@ namespace LastExit
             var layout = Element("recruitment-layout"); panel.Add(layout);
             var newcomer = Element("recruit-candidate"); layout.Add(newcomer);
             newcomer.Add(Portrait(guest)); newcomer.Add(Text(guest.name, "card-title"));
+            if (guest.Ability != "") newcomer.Add(Text(guest.Ability, "chip"));
             newcomer.Add(Text(guest.role + " · " + Data.Genre(guest.genre).name));
             newcomer.Add(Text("Brings " + Rules.MemberSong(Run, guest).title, "muted"));
             newcomer.Add(Button("View candidate", () => MemberProfile(guest, true)));
@@ -59,7 +62,8 @@ namespace LastExit
                 stats.Add(Text(member.injuredShows > 0 ? "INJURED · " + member.Recovery :
                     member.isPlayer ? "MAIN CHARACTER" : inBand ? "BAND MEMBER" : "RECRUIT", "eyebrow"));
                 stats.Add(Text(member.role + " · " + Data.Genre(member.genre).name, "card-title"));
-                stats.Add(Text($"Talent {member.talent}/5 · Stamina {member.stamina}/{member.maxStamina} · Charisma {member.charisma}/5"));
+                stats.Add(Text($"Talent {member.talent} · Stamina {member.stamina}/{member.maxStamina} · Charisma {member.charisma}"));
+                if (member.Ability != "") stats.Add(Text(member.Ability, "chip"));
                 if (member.home >= 0) stats.Add(Text("Hometown · " + Run.nodes[member.home].city, "muted"));
                 else stats.Add(Text(member.isPlayer ? "Your character stays for the full tour." : "No hometown departure scheduled.", "muted"));
                 var tabs = Actions(p);
@@ -75,7 +79,8 @@ namespace LastExit
                         var product = Data.products.FirstOrDefault(v => v.id == item);
                         host.Add(Text(product == null ? item : product.name, "body"));
                     });
-                    content.Add(Text("Shared supplies are on the vehicle’s Gear tab.", "muted"));
+                    content.Add(Text(member.equipped.Stats, "chip"));
+                    content.Add(Text("Can play " + string.Join(" / ", member.learned) + " · Manage gear in Instruments.", "muted"));
                 }
                 else Paged(content, member.styles.Distinct().ToList(), 1, (host, id) =>
                 {

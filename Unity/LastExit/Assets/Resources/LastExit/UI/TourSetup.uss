@@ -223,3 +223,14 @@
 .compact .contract-reward { font-size: 22px; }
 .compact .booking-sheet Button.country-choice { padding: 5px; margin-bottom: 5px; }
 .compact .booking-sheet .vehicle-photo { height: 30%; }
+
+.fleet-grid { flex-grow: 1; flex-basis: 0; flex-direction: row; flex-wrap: wrap; }
+.booking-sheet .fleet-grid Button.vehicle-card { width: 32%; height: 47%; margin: .45%; padding: 8px 14px; flex-direction: row; align-items: center; }
+.booking-sheet .fleet-grid Button.vehicle-card:disabled { opacity: .88; }
+.vehicle-preview { width: 40%; height: 85%; margin-right: 3%; }
+.vehicle-info { width: 56%; }
+.booking-sheet .vehicle-title { font-size: 16px; -unity-font-style: bold-and-italic; }
+.booking-sheet .vehicle-stats { font-size: 13px; -unity-font-style: normal; margin-top: 3px; }
+.booking-sheet .vehicle-info .booking-mark { font-size: 12px; height: 23px; margin-top: 6px; }
+.compact .booking-sheet .fleet-grid Button.vehicle-card { padding: 4px 9px; }
+.compact .booking-sheet .vehicle-stats { font-size: 12px; }

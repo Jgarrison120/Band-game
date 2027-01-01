@@ -1,7 +1,7 @@
 /* Road stories use the stop HUD and a different panel from a tour poster at each stop. */
 .road-page { --accent: rgb(255, 126, 54); background-color: rgb(20, 16, 17); padding: 0; }
 .shop-mode .screen .road-page { padding: 0; }
-.road-picture { position: absolute; bottom: 0; left: -10%; width: 94%; height: 92%; }
+.road-picture { position: absolute; top: 17%; left: 3%; width: 44%; height: 72%; rotate: -2deg; }
 .road-page .shop-header { padding: 8px 5%; background-color: rgba(15, 13, 13, .94); }
 .road-work { flex-grow: 1; align-items: flex-end; justify-content: center; }
 .road-note { width: 48%; height: 91%; margin-right: 3%; padding: 3% 3.5%; justify-content: center; }
@@ -19,7 +19,7 @@
 .road-choices .chip { color: var(--ink); -unity-font-style: bold; }
 .road-choices Button.primary { background-color: rgb(172, 50, 19); border-color: var(--ink); }
 .road-choices Button:disabled { opacity: 1; color: rgb(81, 61, 49); background-color: rgb(224, 196, 153); border-color: rgb(132, 110, 80); }
-.road-recruit .road-picture { left: -10%; width: 74%; }
+.road-recruit .road-picture { left: 2%; width: 29%; }
 .road-recruit .road-note { width: 65%; padding: 2%; background-color: rgba(20, 17, 17, .97); border-left-width: 4px; border-color: var(--accent); }
 .road-recruit .road-town { color: var(--accent); }
 .road-recruit .road-title { margin-bottom: 3px; padding: 0; border-width: 0; }
@@ -116,3 +116,10 @@
 .compact .drive-city { font-size: 32px; }
 .compact .drive-origin { font-size: 13px; }
 .compact .drive-trip { font-size: 14px; }
+
+.fan-queue { position: absolute; left: 2%; top: 15%; width: 29%; height: 42%; }
+.fan-queue Button { flex-direction: row; align-items: center; height: 23%; margin: 0 0 1%; padding: 2px 7px; background-color: rgb(31, 23, 21); }
+.fan-queue Button:hover { background-color: rgb(120, 53, 27); }
+.queue-face { width: 20%; height: 100%; }
+.queue-order { flex-grow: 1; flex-shrink: 1; font-size: 14px; white-space: normal; }
+.queue-time { color: var(--teal); font-size: 14px; }

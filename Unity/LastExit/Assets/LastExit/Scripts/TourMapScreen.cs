@@ -22,7 +22,7 @@ namespace LastExit
                 if (stop.id != Run.pos && stop.depth <= current.depth && !Run.path.Contains(stop.id)) continue;
                 bool next = current.links.Contains(stop.id), allowed = Rules.CanTravel(Run, stop.id);
                 string symbol = stop.type == "show" ? "♪" : stop.type == "shop" ? "$" : stop.type == "event" ? "?" : stop.type == "start" ? "●" : "★";
-                var pin = Button(symbol, () => { if (popup != null) return; if (allowed) Travel(stop.id); else if (next) ContractPopup(); }, false, next);
+                var pin = Button(symbol, () => { if (popup != null) return; if (allowed) Travel(stop.id); else if (next) Mutate(() => Rules.MissFinale(Run, stop.id)); }, false, next);
                 pin.name = "tour-stop-" + stop.id; pin.tooltip = "";
                 pin.AddToClassList("map-stop"); pin.EnableInClassList("next-stop", next);
                 pin.EnableInClassList("current-stop", stop.id == Run.pos); pin.EnableInClassList("visited-stop", Run.path.Contains(stop.id));
@@ -70,7 +70,7 @@ namespace LastExit
             void Line(string text, string classes)
             { var label = Text(text, classes); label.pickingMode = PickingMode.Ignore; stopCard.Add(label); }
             Line(stop.city + ", " + stop.abbr, "stop-card-title");
-            string kind = stop.type == "shop" ? Data.shops.First(s => s.id == stop.shop).name : stop.type == "show" ? "Live show" : stop.type == "final" ? "Final stage" : "Mystery stop";
+            string kind = stop.type == "shop" ? Data.shops.First(s => s.id == stop.shop).name : stop.type == "show" ? "Live show" : stop.type == "final" ? "Final stage" : "Detour";
             Line("STOP " + stop.depth + " · " + kind.ToUpperInvariant(), "stop-card-kind");
             var trip = Rules.TravelCost(Run, stop);
             Line("Fuel $" + trip.cost + " · ~" + trip.miles + " miles · " + trip.fatigue + " travel fatigue", "stop-card-trip");
@@ -85,7 +85,7 @@ namespace LastExit
             bool allowed = Rules.CanTravel(Run, stop.id);
             if (!allowed && stop.type == "final")
                 Line("Still needed: " + string.Join(" · ", Rules.Goals(Run, trip.cost).Where(g => !g.Met).Select(g => g.name + " " + g.value + "/" + g.target)), "stop-card-body");
-            Line(allowed ? "Click this stop to travel" : "Click to review booking requirements", "stop-card-hint");
+            Line(allowed ? "Click this stop to travel" : "Click ends tour · missing requirements", "stop-card-hint");
             var card = stopCard; screen.Add(card);
             void PositionCard()
             {

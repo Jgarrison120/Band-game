@@ -10,6 +10,7 @@ namespace LastExit
         private void Shop(Stop stop)
         {
             Display("shop", "");
+            EnterShop(stop);
             var shop = Data.shops.First(s => s.id == stop.shop);
             var page = Element("shop-page shop-" + shop.id);
             page.style.backgroundImage = new StyleBackground(Resources.Load<Texture2D>("LastExit/Art/setup-wall"));
@@ -57,9 +58,9 @@ namespace LastExit
             }
             Tally("FANS", Run.fans.ToString());
             Tally("BAND", $"{Run.crew.Count}/{Run.capacity}");
-            Tally("TRUNK", $"{Run.cargo.Count}/{Data.Vehicle(Run.vehicle).trunk}");
+            Tally("TRUNK", $"{Run.cargo.Count}/{Rules.Cargo(Run)}");
             Tally("CASH", "$" + Run.cash);
-            top.Add(Button("Band & gear", () => Inventory("band")));
+            if (ScreenName != "inventory") top.Add(Button("Band & gear", () => Inventory("band")));
             top.Add(Button("Settings", Settings));
             return top;
         }
@@ -75,12 +76,12 @@ namespace LastExit
                 var row = ShopItem(item.name, $"Sell for ${item.value}   /   In stock {Run.merch[index]}");
                 row.Insert(0, MerchArt("goods", index, "press-sample"));
                 var prices = Element("shop-tag");
-                foreach (int quantity in new[] { 1, 10 })
+                foreach (int quantity in new[] { 1, 5, 10 })
                 {
                     string blocked = Rules.PurchaseBlock(Run, id, quantity);
                     var button = Button($"×{quantity}  ·  ${quantity * item.cost}",
                         () => Mutate(() => Rules.Buy(Run, id, quantity)), false, blocked == null);
-                    button.name = "shop-buy-" + id + (quantity == 1 ? "" : "-10");
+                    button.name = "shop-buy-" + id + (quantity == 1 ? "" : "-" + quantity);
                     button.tooltip = blocked ?? $"Buy {quantity} × {item.name}";
                     prices.Add(button);
                 }

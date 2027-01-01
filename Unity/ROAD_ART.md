@@ -1,4 +1,4 @@
-# Road events and merch table
+# Detours and merch table
 
 Original artwork created with the built-in imagegen tool. The venue is a full-screen backdrop. UI Toolkit uses individual regions of each transparent sprite sheet for people, merch, boxes, bag and screen press. The three nine-panel posters each supply one illustration per story. The text and order cards are live game elements.
 

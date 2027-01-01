@@ -7,7 +7,7 @@ namespace LastExit
     [Serializable]
     public sealed class ShowRecap
     {
-        public string track, review, kind, member, decision;
+        public string track, review, kind, member, decision, damage;
         public int hits, notes, crowd, pay, fans, bonus;
         public bool warmup;
         public bool Pending => !string.IsNullOrEmpty(kind) && string.IsNullOrEmpty(decision);

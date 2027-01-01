@@ -133,7 +133,7 @@ namespace LastExit
             return card;
         }
 
-        private void MarkChoice(Button card, bool selected, string prompt)
+        private void MarkChoice(VisualElement card, bool selected, string prompt)
         {
             card.Add(Text(selected ? "★   SELECTED" : prompt, "booking-mark"));
         }
@@ -256,21 +256,21 @@ namespace LastExit
                 option.Add(Text(c.name.ToUpperInvariant(), "mode-heading"));
                 option.Add(Text(c.id == "US" ? "Finale in California, New York or Florida" : "Finale in Vancouver, Toronto or Montreal", "mode-detail"));
             }
-            var vehicles = Element("pass-row"); body.Add(vehicles);
+            var vehicles = Element("fleet-grid"); body.Add(vehicles);
             foreach (var v in Data.vehicles)
             {
-                var card = Choice(vehicles, "vehicle-" + v.id, v.name, v.id == draftVehicle,
-                    () => { draftVehicle = v.id; Setup(); }, "vehicle-card");
+                bool unlocked = Garage.Unlocked(v.id);
+                var card = Choice(vehicles, "vehicle-" + v.id, v.perk, v.id == draftVehicle,
+                    () => { if (unlocked) { draftVehicle = v.id; Setup(); } }, "vehicle-card");
                 Paper(card);
-                var image = Art("tour-vehicles", "vehicle-photo");
-                // Crop the three rows at the gaps between the silhouettes.
-                image.uv = v.id == "van" ? new Rect(.19f, .65f, .62f, .35f) :
-                    v.id == "wagon" ? new Rect(.19f, .335f, .62f, .315f) : new Rect(.19f, 0, .62f, .335f);
-                image.scaleMode = ScaleMode.ScaleToFit;
-                card.Add(image); card.Add(Text(v.name, "card-title"));
-                Figures(card, ("MPG", v.mpg), ("MPH", v.speed), ("SLOTS", v.trunk));
-                card.Add(Text(v.perk, "vehicle-perk"));
-                MarkChoice(card, v.id == draftVehicle, "CHOOSE VEHICLE");
+                card.SetEnabled(unlocked);
+                var art = new VehicleView(v.id, null);
+                art.AddToClassList("vehicle-preview"); card.Add(art);
+                var info = Element("vehicle-info"); card.Add(info);
+                info.Add(Text(v.name.ToUpperInvariant(), "vehicle-title"));
+                info.Add(Text($"{v.mpg} MPG  /  {v.seats} seats  /  {v.trunk} cargo", "vehicle-stats"));
+                info.Add(Text(unlocked ? (v.id == "van" ? v.perk : $"{v.speed} mph") : v.perk, "vehicle-stats"));
+                MarkChoice(info, v.id == draftVehicle, unlocked ? "CHOOSE" : "LOCKED");
             }
         }
 

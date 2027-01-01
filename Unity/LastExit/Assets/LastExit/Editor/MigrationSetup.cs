@@ -102,5 +102,10 @@ public sealed class LastExitAssetImporter : AssetPostprocessor
         importer.wrapMode = TextureWrapMode.Clamp;
         importer.filterMode = FilterMode.Bilinear;
         importer.maxTextureSize = 2048;
+        if (assetPath.Contains("road-stories-") || assetPath.EndsWith("/fleet.png"))
+        {
+            importer.npotScale = TextureImporterNPOTScale.None;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+        }
     }
 }

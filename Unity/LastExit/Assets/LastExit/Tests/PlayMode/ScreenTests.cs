@@ -10,6 +10,22 @@ using UnityEngine.UIElements;
 
 public sealed class ScreenTests
 {
+    private string[] rideKeys;
+    private int[] originalUnlocks;
+    [SetUp] public void SetupGarage()
+    {
+        rideKeys = Catalog.Load().vehicles.Select(v => "LastExit.Ride." + v.id).ToArray();
+        originalUnlocks = rideKeys.Select(k => PlayerPrefs.GetInt(k, -1)).ToArray();
+        foreach (string key in rideKeys) PlayerPrefs.DeleteKey(key);
+    }
+    [TearDown] public void RestoreGarage()
+    {
+        for (int i = 0; i < rideKeys.Length; i++)
+            if (originalUnlocks[i] < 0) PlayerPrefs.DeleteKey(rideKeys[i]);
+            else PlayerPrefs.SetInt(rideKeys[i], originalUnlocks[i]);
+        PlayerPrefs.Save();
+    }
+
     private static void SkipOpening(VisualElement root)
     {
         if (root.Q<Button>("skip-intro") != null) PressNamed(root, "skip-intro");
@@ -58,6 +74,7 @@ public sealed class ScreenTests
             Press(root, "Previous"); Press(root, "Next");
             Assert.That(root.Query(className: "founder-card").ToList().Select(c => c.Q<Label>(className: "card-title").text), Is.EqualTo(offered));
             PressNamed(root, "choose-bandmate-1"); yield return null; yield return null; Capture(target, "last-exit-bandmate-choice");
+            Garage.Record(new Tour { shows = 3 });
             Press(root, "Next"); PressNamed(root, "vehicle-wagon");
             yield return null; yield return null; Fits(root); Capture(target, "last-exit-setup-country");
             Press(root, "Next"); yield return null; yield return null;
@@ -166,12 +183,12 @@ public sealed class ScreenTests
             yield return null; yield return null; Fits(root); Capture(target, "last-exit-small-artist");
             Press(root, "Next"); PressNamed(root, "choose-bandmate-0");
             yield return null; yield return null; Fits(root);
-            Press(root, "Next"); PressNamed(root, "vehicle-bus");
+            Press(root, "Next"); Assert.That(root.Q<Button>("vehicle-bus").enabledInHierarchy, Is.False); PressNamed(root, "vehicle-van");
             yield return null; yield return null; Fits(root); Capture(target, "last-exit-small-country");
             Press(root, "Next"); PressNamed(root, "route-choice-2"); Press(root, "Country");
             PressNamed(root, "country-CA");
             Assert.That(root.Query<Button>().ToList().First(b => b.text == "Booking").enabledInHierarchy, Is.False);
-            Assert.That(root.Q<Button>("vehicle-bus").ClassListContains("selected"));
+            Assert.That(root.Q<Button>("vehicle-van").ClassListContains("selected"));
             Press(root, "Next");
             Assert.That(root.Query<Button>().ToList().First(b => b.text == "Next").enabledInHierarchy, Is.False);
             PressNamed(root, "route-choice-0"); yield return null; yield return null; Fits(root);
@@ -376,6 +393,8 @@ public sealed class ScreenTests
             for (int i = 0; i < 4; i++) PressNamed(root, "box-" + i);
             yield return null; yield return null;
             Capture(target, "last-exit-merch-counter");
+            Assert.That(root.Q(className: "fan-queue").childCount, Is.EqualTo(4));
+            PressNamed(root, "fan-1"); PressNamed(root, "fan-0"); yield return null;
             var bag = root.Q("bag");
             int wanted = System.Array.FindIndex(Merch.Goods, g => root.Q<Label>(className: "ticket").text.StartsWith(g.name));
             int wrong = (wanted + 1) % 4;
@@ -404,6 +423,9 @@ public sealed class ScreenTests
             Capture(target, "last-exit-merch-result");
             run.pos = run.nodes.First(n => n.type == "show").id; run.phase = "stop";
             run.merch = new[] { 1, 0, 0, 0 };
+            game.RenderTour();
+            Assert.That(root.Query<Button>().ToList().Any(b => b.text == "Work the table"), Is.False);
+            Assert.That(game.Rules.Settle(run, 80, 30, 40, run.tracks[0]));
             document.panelSettings.scale = 1.25f;
             game.RenderTour(); yield return null; yield return null; Fits(root);
             Press(root, "Work the table"); yield return new WaitForSecondsRealtime(.8f);
@@ -412,14 +434,16 @@ public sealed class ScreenTests
             Drag(root.Q("pile-0"), root.Q("bag"));
             Drag(root.Q("bag"), root.Q("customer"));
             yield return new WaitForSecondsRealtime(1.1f);
-            Press(root, "Back to soundcheck"); yield return null; yield return null;
-            Assert.That(root.Query<Button>().ToList().Single(b => b.text == "Work the table").enabledInHierarchy, Is.False);
+            Press(root, "Back to review"); yield return null; yield return null;
+            Assert.That(root.Query<Button>().ToList().Any(b => b.text == "Work the table"), Is.False);
             Assert.That(Checkpoint.Load(game.Data).merch.Sum(), Is.Zero);
             Assert.That(Checkpoint.Load(game.Data).nodes[run.pos].merchDone, Is.True);
-            Assert.That(root.Query<Button>().ToList().Any(b => b.text == "Start set" && b.enabledInHierarchy));
+            Assert.That(game.ScreenName, Is.EqualTo("after-show"));
 
             // With two kinds in stock, fan two always orders a record plus a sticker.
             run.pos = run.nodes.Last().id;
+            run.phase = "encore";
+            run.recap = new ShowRecap { track = run.tracks[0], hits = 1, notes = 2, crowd = 50, review = "Club show" };
             run.merch = new[] { 3, 9, 0, 0 };
             int startCash = run.cash;
             game.RenderTour(); yield return null; yield return null;
@@ -500,7 +524,9 @@ public sealed class ScreenTests
                             }
                         }
                         Capture(target, "last-exit-shop-" + shop.id + "-" + width);
-                        Press(root, "Settings"); Press(root, "Close");
+                        Press(root, "Settings"); Press(root, "Exit game");
+                        Assert.That(root.Query<Button>().ToList().Any(b => b.text == "Quit to desktop"));
+                        Press(root, "Cancel"); Press(root, "Close");
                         Press(root, "Band & gear"); Press(root, "Back to stop");
                         Assert.That(root.Q(className: "shop-" + shop.id), Is.Not.Null);
                         if (width == 1280)
@@ -514,14 +540,15 @@ public sealed class ScreenTests
                             if (shop.id == "music") Assert.That(saved.tracks, Does.Contain(id));
                             else if (shop.id == "press")
                             {
-                                Assert.That(saved.merch[0], Is.EqualTo(1));
-                                PressNamed(root, "shop-buy-records-10");
+                                Assert.That(saved.merch[0], Is.EqualTo(11));
+                                PressNamed(root, "shop-buy-records-5");
+                                PressNamed(root, "shop-buy-records-5");
                                 PressNamed(root, "shop-buy-records-10");
                                 var bulk = Checkpoint.Load(data);
-                                Assert.That(bulk.merch[0], Is.EqualTo(21));
+                                Assert.That(bulk.merch[0], Is.EqualTo(31));
                                 Assert.That(bulk.cash, Is.EqualTo(cash - 21 * Merch.Goods[0].cost));
                             }
-                            else if (shop.id == "mart") Assert.That(saved.capacity, Is.EqualTo(4));
+                            else if (shop.id == "mart") Assert.That(saved.capacity, Is.EqualTo(5));
                             else Assert.That(saved.cargo, Does.Contain(id));
                         }
                         Press(root, "Leave shop");
@@ -683,7 +710,11 @@ public sealed class ScreenTests
             Assert.That(Checkpoint.Load(game.Data).pos, Is.EqualTo(nextStop.id));
             Assert.That(root.Q("stop-hover-card"), Is.Null); Assert.That(root.ClassListContains("map-mode"), Is.False);
             Press(root, "Band & gear"); yield return null; yield return null; Fits(root); Capture(target, "last-exit-band");
-            Press(root, "GEAR"); yield return null; yield return null; Fits(root);
+            Press(root, "GARAGE"); yield return null; yield return null; Fits(root);
+            PressNamed(root, "install-rack"); yield return null; yield return null;
+            Assert.That(game.Run.mods, Does.Contain("rack")); Capture(target, "last-exit-garage");
+            Press(root, "INSTRUMENTS"); yield return null; yield return null; Fits(root); Capture(target, "last-exit-instruments");
+            Press(root, "GEAR"); yield return null; yield return null; Fits(root); Capture(target, "last-exit-gear");
             Press(root, "CARDS"); yield return null; yield return null; Fits(root);
             Press(root, "SETLIST"); yield return null; yield return null; Fits(root);
             var shop = game.Run.nodes.First(n => n.type == "shop"); game.Run.pos = shop.id; game.Run.phase = "stop"; shop.shop = "music";
@@ -692,7 +723,7 @@ public sealed class ScreenTests
             game.RenderTour(); yield return null; yield return null; Fits(root);
             var show = game.Run.nodes.First(n => n.type == "show"); game.Run.pos = show.id;
             game.RenderTour(); yield return null; yield return null; Fits(root);
-            Press(root, "Start set"); yield return null; yield return null; Fits(root);
+            Capture(target, "last-exit-soundcheck"); Press(root, "Start set"); yield return null; yield return null; Fits(root);
             Press(root, "Pause"); double atPause = game.SongTime;
             yield return new WaitForSecondsRealtime(.1f);
             Assert.That(game.SongTime, Is.EqualTo(atPause).Within(.025));

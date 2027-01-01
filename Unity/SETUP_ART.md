@@ -19,3 +19,7 @@ The built-in **imagegen** tool generated the original artwork below. The game dr
 [setup-paper.png](LastExit/Assets/Resources/LastExit/Art/setup-paper.png) uses a transparent background.
 
 > A single flat sheet of blank lightly aged warm buff manila ticket stock from an old photocopied punk gig flyer. Portrait ratio 4:5, front-on high resolution scanned 2D texture for UI. Flat pale warm biscuit cream close to #f6deb0. Extremely subtle real paper tooth, a few scattered very tiny flecks of faded black photocopier toner at the edges, faint crease, interior must be pristine and very light, mostly uniform color suitable for dark type. The paper is rectangular and perfectly upright with straight sides and subtly ragged uneven torn upper and bottom edges and a tiny corner tear. The paper must fill 98% of the canvas, thin genuine alpha transparency outside and nowhere inside. No shadows, no backdrop, no gradients, no writing, no text, no stripes, no lines, no border, no frame, no tape, no stains, no objects, no perspective.
+
+## Fleet
+
+[The fleet sheet](LastExit/Assets/Resources/LastExit/Art/fleet.png) supplies the hybrid hatchback, crew cab and motorhome. ImageGen created the three left-facing vehicles on a transparent sheet. VehicleView places the wheels, sound system, rack, spoiler and stickers over the artwork in both the garage and the highway scene.

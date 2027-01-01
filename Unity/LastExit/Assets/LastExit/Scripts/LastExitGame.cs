@@ -68,7 +68,7 @@ namespace LastExit
             header.Add(utilities); root.Add(header);
             screen = Element("screen"); root.Add(screen);
             footer = Text("CHECKPOINTS AT TOUR STOPS", "footer"); root.Add(footer);
-            Menu();
+            StartRadio(); Menu();
         }
         private VisualElement Element(string classes)
         { var el = new VisualElement(); foreach (string c in classes.Split(' ')) el.AddToClassList(c); return el; }
@@ -96,7 +96,7 @@ namespace LastExit
             root.EnableInClassList("opening-mode", name == "menu");
             bool booking = name == "setup" || name == "routes";
             root.EnableInClassList("setup-mode", booking);
-            bool roadside = name == "shop" || name == "event" || name == "merch" || name == "travel" || name == "after-show";
+            bool roadside = name == "inventory" || name == "soundcheck" || name == "shop" || name == "event" || name == "merch" || name == "travel" || name == "after-show";
             root.EnableInClassList("shop-mode", roadside);
             if (booking || name == "map" || name == "menu" || roadside) return;
             var heading = Element("heading");
@@ -114,7 +114,7 @@ namespace LastExit
         private VisualElement Actions(VisualElement parent) { var row = Element("row actions"); parent.Add(row); return row; }
         private void Save()
         {
-            try { Checkpoint.Save(Run); footer.text = "CHECKPOINT SAVED"; }
+            try { Checkpoint.Save(Run); Garage.Record(Run); footer.text = "CHECKPOINT SAVED"; }
             catch (Exception e) { footer.text = "SAVE UNAVAILABLE"; Debug.LogError(e); ShowPopup("Save unavailable", p => p.Add(Text(e.Message))); }
         }
         private void Mutate(Func<bool> action)
@@ -129,7 +129,7 @@ namespace LastExit
         }
         private void ClosePopup()
         {
-            popup?.RemoveFromHierarchy(); popup = null;
+            popup?.RemoveFromHierarchy(); popup = null; StopPreview();
             if (Session != null) ResumeAudio();
         }
         private void Paged<T>(VisualElement parent, IList<T> source, int count, Action<VisualElement, T> render)
@@ -152,12 +152,12 @@ namespace LastExit
         public void Menu()
         {
             EndAudio(); Display("menu", "");
-            var opening = new OpeningMenu(motion && !openedMenu);
+            var opening = new OpeningMenu(motion && !openedMenu) { Sound = Cue };
             openedMenu = true;
             var actions = opening.Actions;
             actions.Add(Button("NEW TOUR", () =>
             {
-                setupStep = 0; characterConfirmed = false; draftPartner = -1; draftCandidates = null;
+                draftVehicle = "van"; setupStep = 0; characterConfirmed = false; draftPartner = -1; draftCandidates = null;
                 countryConfirmed = false; draftRoutes = null; draftRoute = -1; draftMapOpened = false; Setup();
             }, true));
             actions.Add(Button("CONTINUE", RenderTour, false, Run != null && Run.phase != "won" && Run.phase != "lost"));
@@ -170,6 +170,7 @@ namespace LastExit
         }
         public void BeginTour()
         {
+            if (!Garage.Unlocked(draftVehicle)) draftVehicle = "van";
             if (draftMode == "normal" && (!characterConfirmed || !ValidPartner()))
             { setupStep = characterConfirmed ? 2 : 1; Setup(); return; }
             if (!countryConfirmed || !ValidRoute()) { setupStep = countryConfirmed ? (draftMode == "normal" ? 4 : 2) : (draftMode == "normal" ? 3 : 1); Setup(); return; }
@@ -190,13 +191,14 @@ namespace LastExit
             if (Run.phase == "stop" && n.type == "shop") { Shop(n); return; }
             if (Run.phase == "homecoming" || (n.type == "event" && (Run.phase == "stop" || Run.phase == "result")))
             { RoadEvent(n); return; }
+            if (Run.phase != "result") { Soundcheck(); return; }
             Display("stop", n.city + ", " + n.abbr, Run.name + " · " + n.region); var panel = Panel();
             if (Run.phase == "result")
             {
                 panel.Add(Text(Run.resultTitle, "section-title")); panel.Add(Text(Run.resultBody));
                 panel.Add(Button("Back to map", () => { Run.phase = "map"; Save(); RenderTour(); }, true)); return;
             }
-            Soundcheck(panel);
+
         }
         private void Map()
         { TourMapScreen(); }
@@ -209,7 +211,7 @@ namespace LastExit
         {
             transition = true; var dest = Run.nodes[id]; var trip = Rules.TravelCost(Run, dest);
             Display("travel", "");
-            var highway = new Highway(Run.vehicle, Rules.Current(Run), dest, trip);
+            var highway = new Highway(Run.vehicle, Rules.Current(Run), dest, trip, Run.mods);
             screen.Add(highway);
             float start = Time.unscaledTime;
             while (Time.unscaledTime - start < (motion ? 1.5f : .1f))
@@ -244,7 +246,7 @@ namespace LastExit
                 }
                 if (t.strings && !Run.cargo.Contains("strings"))
                 {
-                    if (Run.cargo.Count < Data.Vehicle(Run.vehicle).trunk) choices.Add(new EventOption("strings--1", "Buy fresh strings · $36", Run.cash > 36));
+                    if (Run.cargo.Count < Rules.Cargo(Run)) choices.Add(new EventOption("strings--1", "Buy fresh strings · $36", Run.cash > 36));
                     else for (int i = 0; i < Run.cargo.Count; i++) choices.Add(new EventOption("strings-" + i, "Swap " + Data.Product(Run.cargo[i]).name + " for strings · $36", Run.cash > 36));
                 }
                 Paged(p, choices, 2, (host, c) => host.Add(Button(c.label, () =>
@@ -255,56 +257,117 @@ namespace LastExit
                 }, false, c.enabled)));
             });
         }
-        private void Soundcheck(VisualElement panel)
+        private VisualElement BackstagePage(string screenId, string title)
         {
-            panel.Add(Text(Rules.Selected(Run).title, "section-title"));
-            var resting = Run.crew.Where(m => m.injuredShows > 0).Select(m => m.name + " · " + m.Recovery).ToList();
-            if (resting.Count > 0) panel.Add(Text("Injured    /    " + string.Join("    /    ", resting), "chip"));
-            else panel.Add(Text("Hit the matching key as notes reach the gold perfect band. Green also counts as a hit."));
+            Display(screenId, "");
+            var page = Element("shop-page green-room");
+            page.style.backgroundImage = new StyleBackground(Resources.Load<Texture2D>(SetupArt + "wall"));
+            screen.Add(page);
+            page.Add(StopHeader());
+            var spread = Element("shop-body");
+            page.Add(spread);
+            var flyer = Element("pass-stub");
+            Paper(flyer);
+            spread.Add(flyer);
+            flyer.Add(Text("LAST EXIT   /   TOUR CREW", "stub-code"));
+            flyer.Add(Text(title, "stub-title"));
+            if (screenId == "inventory")
+            {
+                var ride = new VehicleView(Run.vehicle, Run.mods);
+                ride.AddToClassList("stub-ride"); flyer.Add(ride);
+                flyer.Add(Text(Data.Vehicle(Run.vehicle).name.ToUpperInvariant(), "stub-city"));
+                flyer.Add(Text($"{Rules.Mpg(Run)} MPG   /   {Rules.Speed(Run)} MPH   /   {Run.capacity} seats", "stub-data"));
+                flyer.Add(Button("Back to stop", RenderTour, true));
+            }
+            else
+            {
+                flyer.Add(Art("setup-mic", "stub-ride"));
+                flyer.Add(Text(Rules.Current(Run).city.ToUpperInvariant(), "stub-city"));
+                flyer.Add(Text(Run.name, "stub-data"));
+            }
+            var panel = Element("road-case"); spread.Add(panel);
+            return panel;
+        }
+
+        private void Soundcheck()
+        {
+            var panel = BackstagePage("soundcheck", Run.phase == "warmup" ? "WARM-UP" : "SOUNDCHECK");
+            var title = Text(Rules.Selected(Run).title, "case-title"); panel.Add(title);
             var tracks = Run.tracks.Select(id => Data.Track(id)).ToList();
             var dropdown = new DropdownField("Setlist", tracks.Select(t => t.title).ToList(), tracks.FindIndex(t => t.id == Rules.Selected(Run).id));
             var venue = Text(VenueDescription()); panel.Add(dropdown); panel.Add(venue);
-            dropdown.RegisterValueChangedCallback(e => { StopPreview(); Run.showTrack = tracks.First(t => t.title == e.newValue).id; Save(); venue.text = VenueDescription(); });
-            var actions = Actions(panel); actions.Add(Button("Preview", () => Preview(Rules.Selected(Run)))); actions.Add(Button("Start set", () => StartShow(false), true));
-            actions.Add(Button("Controls & lineup", () => ShowPopup("Stage controls", p => { var session = new RhythmSession(Rules, Run, Rules.Selected(Run), false); for (int i = 0; i < session.Band.Length; i++) p.Add(Text(session.KeyLabel(i) + " · " + session.Band[i].name + " · " + session.Band[i].role)); })));
-            var t = Rules.Terms(Run); bool final = Run.phase != "warmup" && Rules.Current(Run).type == "final";
-            panel.Add(Text($"Target: {(final ? t.crowd : 35)}% crowd and {(final ? t.accuracy : 30)}% notes. " + Rules.Chemistry(Run).name));
-            if (Run.phase == "stop")
+            bool ready = Run.Performers.Any();
+            string Level() => ready ? $"Difficulty {RhythmSession.Level(Run, Rules.Selected(Run)) + 1}/5   /   {Rules.Chemistry(Run).name}" : "No playable lineup";
+            var level = Text(Level(), "card-title"); panel.Add(level);
+            dropdown.RegisterValueChangedCallback(e =>
             {
-                var stop = Rules.Current(Run);
-                var preShow = Actions(panel);
-                preShow.Add(Button("Work the table", OpenMerch, false, Merch.CanOpen(Run, stop)));
-                preShow.Add(Text(stop.merchDone ? "Shift complete" : Run.merch.Sum() == 0 ?
-                    "Stock up at The Press or a mystery stop." : "Optional before the set · " + Merch.List(Run.merch), "muted"));
+                StopPreview(); Run.showTrack = tracks[dropdown.index].id; Save();
+                title.text = Rules.Selected(Run).title; venue.text = VenueDescription(); level.text = Level();
+            });
+            var lineup = Element("row set-passes"); panel.Add(lineup);
+            var playing = RhythmSession.Lineup(Run);
+            foreach (var member in playing.Concat(Run.crew.Where(m => !m.Ready)))
+            {
+                var pass = Element("set-pass"); lineup.Add(pass);
+                pass.Add(Portrait(member));
+                pass.Add(Text(member.Ready ? RhythmSession.Key(playing, Array.IndexOf(playing, member)) : "OUT", "pass-key"));
+                pass.Add(Text(member.role, "chip"));
+                pass.tooltip = member.name + " · " + member.Status;
             }
-            if (Run.phase == "warmup") panel.Add(Button("Back to booking desk", () => { Run.phase = "map"; Save(); RenderTour(); }));
+            var resting = Run.crew.Where(m => !m.Ready).Select(m => m.name + " · " + m.Status);
+            if (resting.Any()) panel.Add(Text(string.Join("    /    ", resting), "chip"));
+            var t = Rules.Terms(Run); bool final = Run.phase != "warmup" && Rules.Current(Run).type == "final";
+            panel.Add(Text($"Target  /  {(final ? t.crowd : 35)}% crowd and {(final ? t.accuracy : 30)}% notes. Gold hits earn extra crowd."));
+            var actions = Actions(panel);
+            actions.Add(Button("Preview", () => Preview(Rules.Selected(Run))));
+            actions.Add(Button("Controls & lineup", () => ShowPopup("Stage controls", p =>
+            {
+                for (int i = 0; i < playing.Length; i++) p.Add(Text(RhythmSession.Key(playing, i) + " · " + playing[i].name + " · " + playing[i].role));
+                p.Add(Text("Later stops, clashing band styles and songs the venue dislikes make the beat chart harder."));
+            }), false, ready));
+            actions.Add(Button("Start set", () => StartShow(false), true, ready));
+            if (!ready)
+            {
+                actions.Add(Button("Repair gear", () => Inventory("instruments")));
+                actions.Add(Button("Cancel show", () => {
+                    Run.resultBody = "The show was canceled. No musician could take the stage.";
+                    Run.phase = "lost"; Save(); RenderTour();
+                }));
+            }
+            if (Run.phase == "warmup") actions.Add(Button("Back to booking desk", () => { Run.phase = "map"; Save(); RenderTour(); }));
         }
         private string VenueDescription() => "Likes " + string.Join(" / ", Rules.Current(Run).likes.Select(g => Data.Genre(g).name)) +
             " · avoids " + string.Join(" / ", Rules.Current(Run).dislikes.Select(g => Data.Genre(g).name)) + "\n" + Rules.Venue(Run, Rules.Selected(Run)).Description;
         private void Inventory(string tab)
         {
             if (transition) return;
-            inventoryTab = tab; Display("inventory", Run.name, "Band & gear"); var panel = Panel(); var tabs = Actions(panel);
-            foreach (string id in new[] { "band", "gear", "merch", "cards", "setlist" }) tabs.Add(Button(id.ToUpperInvariant(), () => Inventory(id), id == tab));
+            inventoryTab = tab; var panel = BackstagePage("inventory", "ALL ACCESS"); var tabs = Actions(panel);
+            foreach (string id in new[] { "band", "gear", "instruments", "garage", "merch", "cards", "setlist" }) tabs.Add(Button(id.ToUpperInvariant(), () => Inventory(id), id == tab));
+            if (tab == "garage") GaragePanel(panel);
+            if (tab == "instruments") Instruments(panel);
             if (tab == "merch") MerchInventory(panel);
             if (tab == "band")
             {
                 panel.Add(Text(Run.crew.Count + "/" + Run.capacity + " seats · " + Rules.Chemistry(Run).name));
-                panel.Add(Text("Select a band member to see their stats, styles and personal gear.", "muted"));
+                panel.Add(Text("Select a member for stats, styles and gear. Switch instruments in the Instruments tab.", "muted"));
                 Roster(panel, false);
             }
             if (tab == "gear")
             {
-                var v = Data.Vehicle(Run.vehicle); panel.Add(Text($"{v.name} · {v.mpg} MPG · {Run.cargo.Count}/{v.trunk} trunk slots"));
+                panel.Add(Text($"ROAD SUPPLIES   /   {Run.cargo.Count} of {Rules.Cargo(Run)} cargo slots", "case-title"));
+                if (Run.cargo.Count == 0) panel.Add(Text("The trunk is empty. Pick up supplies at gas stations, shops and Detours."));
                 Paged(panel, Run.cargo.Distinct().ToList(), 2, (p, id) =>
                 {
-                    var product = Data.Product(id); p.Add(Text(product.name + " ×" + Run.cargo.Count(v => v == id), "card-title")); p.Add(Text(product.detail));
-                    if (id == "coffee" || id == "snacks") p.Add(Button("Use", () => { if (Rules.Use(Run, id)) { Save(); Inventory(tab); } }));
+                    var product = Data.Product(id);
+                    var stock = Element("supply-row"); p.Add(stock);
+                    stock.Add(Text(product.name.ToUpperInvariant() + "   ×" + Run.cargo.Count(v => v == id), "card-title"));
+                    stock.Add(Text(product.detail));
+                    if (id == "coffee" || id == "snacks") stock.Add(Button("Use", () => { if (Rules.Use(Run, id)) { Save(); Inventory(tab); } }));
                 });
             }
             if (tab == "cards") foreach (string id in Run.cards) { panel.Add(Text(CardName(id), "card-title")); panel.Add(Text(CardDescription(id))); }
             if (tab == "setlist") Paged(panel, Run.tracks, 3, (p, id) => p.Add(Text(Data.Track(id).title + " · " + Data.Genre(Data.Track(id).genre).name)));
-            panel.Add(Button("Back to stop", RenderTour));
+
         }
         private void Report()
         {
@@ -346,12 +409,12 @@ namespace LastExit
         {
             StopPreview(); preview = Resources.Load<AudioClip>(track.resource);
             if (preview == null) { footer.text = "SONG FILE UNAVAILABLE"; return; }
-            audioSource.clip = preview; audioSource.Play();
+            audioSource.clip = preview; Mix(); audioSource.Play();
         }
         private void StopPreview()
         {
             if (preview == null) return;
-            audioSource.Stop(); audioSource.clip = null; preview = null;
+            audioSource.Stop(); audioSource.clip = null; preview = null; Mix();
         }
         public void StartShow(bool practice, TrackData selected = null)
         {
@@ -359,7 +422,8 @@ namespace LastExit
             if (!practice && (Run == null || !(Run.phase == "warmup" || (Run.phase == "stop" &&
                 (Rules.Current(Run).type == "show" || Rules.Current(Run).type == "final"))))) return;
             Tour band = Run;
-            if (band == null || band.crew.Count == 0 || band.phase == "lost" || band.phase == "won")
+            if (!practice && !Run.Performers.Any()) return;
+            if (band == null || !band.Performers.Any() || band.phase == "lost" || band.phase == "won")
                 band = Rules.NewTour("Rehearsal band", "US", "van", "starter", "punk", "club");
             var track = selected ?? Rules.Selected(band);
             var clip = Resources.Load<AudioClip>(track.resource);
@@ -407,13 +471,14 @@ namespace LastExit
                 cardButtons[id] = card; below.Add(card);
             }
             footer.text = Session.Effect.ToUpperInvariant() + " · ONE LANE PER MEMBER · SPACE IS DRUMS · ESC TO PAUSE";
-            audioSource.clip = clip; audioSource.Play(); startedAt = Time.unscaledTime;
+            effects.Stop(); Mix(); audioSource.clip = clip; audioSource.Play(); startedAt = Time.unscaledTime;
             root.Focus();
         }
         public double SongTime => Session == null || audioSource.clip == null ? 0 :
             (double)audioSource.timeSamples / audioSource.clip.frequency;
         private void Update()
         {
+            if (preview != null && !audioSource.isPlaying) StopPreview();
             if (shift != null) { if (popup == null) UpdateMerch(Time.unscaledDeltaTime); return; }
             if (Session == null || paused) return;
             double now = SongTime;
@@ -506,7 +571,7 @@ namespace LastExit
         { if (!paused || Session == null) return; paused = false; audioSource.UnPause(); held.Clear(); root.Focus(); }
         private void EndAudio()
         {
-            audioSource.Stop(); audioSource.clip = null; preview = null; Session = null; paused = false; held.Clear();
+            audioSource.Stop(); audioSource.clip = null; preview = null; Session = null; paused = false; held.Clear(); if (radio != null) Mix();
         }
         private void PauseMenu()
         {
@@ -531,11 +596,17 @@ namespace LastExit
                 p.Add(Text("Window modes take effect in the standalone game.", "muted"));
 #endif
                 var volume = new Slider("Volume", 0, 1) { value = audioSource.volume };
-                volume.RegisterValueChangedCallback(e => { audioSource.volume = e.newValue; PlayerPrefs.SetFloat("LastExit.Volume", e.newValue); }); p.Add(volume);
+                volume.RegisterValueChangedCallback(e => { audioSource.volume = e.newValue; Mix(); PlayerPrefs.SetFloat("LastExit.Volume", e.newValue); }); p.Add(volume);
                 var mute = new Toggle("Mute") { value = audioSource.mute };
-                mute.RegisterValueChangedCallback(e => { audioSource.mute = e.newValue; PlayerPrefs.SetInt("LastExit.Mute", e.newValue ? 1 : 0); }); p.Add(mute);
+                mute.RegisterValueChangedCallback(e => { audioSource.mute = e.newValue; Mix(); PlayerPrefs.SetInt("LastExit.Mute", e.newValue ? 1 : 0); }); p.Add(mute);
                 var movement = new Toggle("Animate intro, crowd, travel & map") { value = motion };
                 movement.RegisterValueChangedCallback(e => { motion = e.newValue; PlayerPrefs.SetInt("LastExit.Motion", motion ? 1 : 0); }); p.Add(movement);
+                p.Add(Button("Exit game", () => ShowPopup("Exit Last Exit?", box =>
+                {
+                    box.Add(Text("Your last checkpoint will be kept. Unfinished sets and merch shifts restart from that checkpoint."));
+                    box.Add(Button("Quit to desktop", Quit, true));
+                    box.Add(Button("Cancel", Settings));
+                })));
                 p.Add(Text("A / S / D / F / G / H · Space for the last drummer. Cards: 1 / 2 / 3. Escape: pause."));
             });
         }
@@ -545,11 +616,11 @@ namespace LastExit
             {
                 "Choose a country, then one of three itineraries before your first stop. Follow connected dates across the placemat. Drives cost fuel and stamina; hitting $0 ends the tour.",
                 "Shows earn cash and fans. Every musician gets one lane. Space belongs to drums. Hit notes on the gold line; green also counts. Use cards once per set.",
-                "Members bring one song. Learn more from mystery stops and music stores. Match the venue’s preferred genres for better door pay and fans.",
-                "Get merch at The Press or mystery stops. Work the table before a show or at a merch event. Open boxes, drag items to the bag, then drag the bag to the fan.",
+                "Members bring one song. Learn more from Detours and music stores. Match the venue’s preferred genres for better door pay and fans.",
+                "Get merch at The Press or Detours. Work the table after a show or on a merch Detour. Open boxes, drag items to the bag, then drag the bag to the fan.",
                 "Styles stack their perks and drawbacks. A shared style gives In Sync. An equal split between two primary genres gives Genre Bender.",
                 "Complete your booking goals before the final stop. The booking desk offers warm-up shows and missing essentials. Beat the finale to retire or tour internationally forever.",
-                "The game checkpoints at tour stops, before and after events. A show or drive restarts from its last stop if you leave. Unity checkpoints are separate from the browser game."
+                "The game checkpoints at tour stops, before and after Detours. A show or drive restarts from its last stop if you leave. Unity checkpoints are separate from the browser game."
             }, 1, (host, text) => host.Add(Text(text))));
         }
         private void Quit()

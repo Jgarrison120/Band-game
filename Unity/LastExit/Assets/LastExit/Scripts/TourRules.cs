@@ -16,6 +16,7 @@ namespace LastExit
         {
             var source = Data.members[index];
             return new Musician { name = source.name, role = source.role, portrait = index, genre = genre,
+                learned = new List<string> { source.role }, equipped = RollInstrument(source.role),
                 styles = new List<string> { genre }, talent = source.talent, stamina = source.stamina,
                 maxStamina = source.stamina, charisma = source.charisma, items = new List<string> { Musician.Instrument(source.role) } };
         }
@@ -25,6 +26,7 @@ namespace LastExit
                 !Data.genres.Any(g => g.id == genre) || !Data.members.Any(m => m.role == role))
                 throw new ArgumentException("Choose a name, portrait, genre and band position for your main character.");
             return new Musician { name = name.Trim().Substring(0, Math.Min(24, name.Trim().Length)), portrait = portrait,
+                learned = new List<string> { role }, equipped = RollInstrument(role),
                 genre = genre, role = role, isPlayer = true, talent = 4, stamina = 5, maxStamina = 5, charisma = 3,
                 styles = new List<string> { genre }, items = new List<string> { Musician.Instrument(role) } };
         }
@@ -50,6 +52,8 @@ namespace LastExit
                 throw new ArgumentException("Normal mode needs your main character and a selected bandmate.");
             var run = new Tour { name = string.IsNullOrWhiteSpace(name) ? "Dead Air Club" : name.Trim().Substring(0, Math.Min(32, name.Trim().Length)),
                 country = country, vehicle = vehicle, mode = mode, contract = contract };
+            run.capacity = Data.Vehicle(vehicle).seats;
+            if (vehicle == "van") Array.Fill(run.merch, 10);
             var selected = route ?? RouteOptions(country, 1)[0];
             if (selected.country != country) throw new ArgumentException("Choose a route in the selected country.");
             AssignRoute(run, selected);
@@ -102,13 +106,13 @@ namespace LastExit
         }
         public Trip TravelCost(Tour r, Stop dest)
         {
-            var v = Data.Vehicle(r.vehicle); var n = Current(r);
+            var n = Current(r);
             int miles = Mathf.RoundToInt(Vector2.Distance(new Vector2(n.x, n.y), new Vector2(dest.x, dest.y)) *
                 (r.country == "CA" ? 3.45f : 3.05f) / 5) * 5;
             if (n.latitude != 0 && dest.latitude != 0) miles = TourPlanner.Miles(n, dest);
-            float hours = (float)miles / v.speed;
+            float hours = (float)miles / Speed(r);
             return new Trip { miles = miles, hours = hours, fatigue = hours >= 7 ? 2 : 1,
-                cost = Math.Max(1, Mathf.CeilToInt((float)miles / v.mpg * 3.45f) - (r.cargo.Contains("fuel") ? 35 : 0)) };
+                cost = Math.Max(1, Mathf.CeilToInt((float)miles / Mpg(r) * 3.45f) - (r.cargo.Contains("fuel") ? 35 : 0)) };
         }
         public List<Goal> Goals(Tour r, int fuel = 0)
         {
@@ -129,6 +133,13 @@ namespace LastExit
             foreach (var m in r.crew) m.stamina = Math.Max(0, m.stamina - trip.fatigue - (trip.hours >= 7 ? (int)Trait(m, g => g.longDrive) : 0));
             r.pos = id; r.path.Add(id); r.stockBought.Clear();
             r.phase = r.crew.Any(m => m.home == id) ? "homecoming" : "stop";
+            var stop = Current(r);
+            if (stop.type == "event" && (stop.encounter == "hitch" || stop.encounter == "session")) Candidate(r);
+            if (stop.type == "event" && (stop.encounter == "flat" || stop.encounter == "lost") && r.Performers.Any() && random.Next(100) < 35)
+            {
+                var victim = Pick(r.Performers);
+                stop.damage = Wear(r, victim, 100);
+            }
             if (r.cash <= 0) Result(r, "Out of tour money", "The drive emptied the fuel fund.");
             return true;
         }
@@ -148,7 +159,7 @@ namespace LastExit
             if (p == null) return "Unavailable";
             if (Merch.Index(id) >= 0)
             {
-                if (quantity != 1 && quantity != 10) return "Invalid quantity";
+                if (quantity != 1 && quantity != 5 && quantity != 10) return "Invalid quantity";
                 int total = p.price * quantity;
                 return r.cash < total ? "Short $" + (total - r.cash) : null;
             }
@@ -165,7 +176,7 @@ namespace LastExit
             else
             {
                 if (id == "strings" && r.cargo.Contains(id)) return "Equipped";
-                if (r.cargo.Count >= Data.Vehicle(r.vehicle).trunk) return "Trunk full";
+                if (r.cargo.Count >= Cargo(r)) return "Trunk full";
             }
             return r.cash < p.price ? "Short $" + (p.price - r.cash) : null;
         }
@@ -199,7 +210,14 @@ namespace LastExit
             for (int i = 0; i < Data.members.Length; i++)
             {
                 var m = Member((n.recruit + i) % Data.members.Length, n.recruitGenre);
-                if (r.crew.All(old => !string.Equals(old.name, m.name, StringComparison.OrdinalIgnoreCase))) { n.candidate = m; return m; }
+                if (r.crew.All(old => !string.Equals(old.name, m.name, StringComparison.OrdinalIgnoreCase))) {
+                    if (random.Next(100) < 16)
+                    {
+                        m.legend = random.Next(2) == 0 ? "draw" : "closer";
+                        m.talent += 2; m.charisma += 2; m.stamina = m.maxStamina += 2;
+                    }
+                    n.candidate = m; return m;
+                }
             }
             return null;
         }
@@ -241,10 +259,10 @@ namespace LastExit
             switch (n.encounter)
             {
                 case "scene":
-                    var g = Data.Genre(n.sceneGenre); int matches = r.crew.Count(m => m.styles.Contains(g.id));
+                    var g = Data.Genre(n.sceneGenre); int matches = r.Performers.Count(m => m.styles.Contains(g.id));
                     int pay = matches > 0 ? 40 + 12 * matches : 22;
                     e.title = g.venue; e.body = g.offer;
-                    e.choices.Add(new EventOption("guest", $"Play the slot · +$"+pay+" · -"+(matches > 0 ? 1 : 2)+" stamina"));
+                    e.choices.Add(new EventOption("guest", $"Play the slot · +$"+pay+" · -"+(matches > 0 ? 1 : 2)+" stamina", r.Performers.Any()));
                     for (int i = 0; i < r.crew.Count; i++) if (!r.crew[i].styles.Contains(g.id))
                         e.choices.Add(new EventOption("lesson-" + i, "Teach " + r.crew[i].name + " " + g.name + " · $18", r.cash >= 18));
                     if (demo != null) e.choices.Add(new EventOption("demo", "Learn " + demo.title + " · free"));
@@ -283,6 +301,20 @@ namespace LastExit
                 var pack = Merch.Goods[i];
                 e.choices.Insert(e.choices.Count - 1, new EventOption("stock", $"Take the spare {pack.name.ToLowerInvariant()}s ×{pack.giveaway}"));
             }
+            if (n.encounter == "scene" || n.encounter == "demo" || n.encounter == "seat" || n.encounter == "flat" || n.encounter == "lost")
+            {
+                var damaged = r.crew.Select(m => m.equipped).Concat(r.spares).OrderBy(i => i.condition).First();
+                if (damaged.condition < 100) e.choices.Add(new EventOption("fix", "Repair " + damaged.Name + " · free"));
+                e.choices.Add(new EventOption("tool", "Take a repair kit", r.cargo.Count < Cargo(r)));
+                for (int i = 0; i < r.crew.Count; i++)
+                {
+                    var m = r.crew[i];
+                    var roles = Roles.Except(m.learned).ToArray();
+                    if (roles.Length == 0) continue;
+                    string role = roles[(n.id + n.story + i) % roles.Length];
+                    e.choices.Add(new EventOption($"train-{i}-{role}", $"Teach {m.name} {role} · free"));
+                }
+            }
             return e;
         }
         private static int Giveaway(Stop n) => (n.recruit + n.story + n.id) % Merch.Goods.Length;
@@ -290,18 +322,29 @@ namespace LastExit
         {
             if (r.phase != "stop" || Current(r).type != "event" || !Event(r).choices.Any(c => c.id == id && c.enabled)) return false;
             var n = Current(r); string body = "You leave the stop behind.";
-            if (id.StartsWith("lesson-"))
+            if (id.StartsWith("train-"))
+            {
+                var fields = id.Split('-');
+                var student = r.crew[int.Parse(fields[1])];
+                student.learned.Add(fields[2]);
+                body = student.name + " learned " + fields[2] + ". Equip a matching instrument in Band & gear.";
+            }
+            else if (id.StartsWith("lesson-"))
             {
                 var m = r.crew[int.Parse(id.Substring(7))]; m.styles.Add(n.sceneGenre); r.cash -= 18;
                 body = m.name + " learned " + Data.Genre(n.sceneGenre).name + ". Perks and drawbacks stack.";
             }
             else switch (id)
             {
+                case "tool": r.cargo.Add("repair"); body = "Packed a repair kit for the next breakdown."; break;
+                case "fix":
+                    var damaged = r.crew.Select(m => m.equipped).Concat(r.spares).OrderBy(i => i.condition).First();
+                    damaged.condition = 100; body = damaged.Name + " restored to full condition."; break;
                 case "demo": var song = Demo(r); r.tracks.Add(song.id); body = "You learned " + song.title + "."; break;
                 case "guest":
-                    int matches = r.crew.Count(m => m.styles.Contains(n.sceneGenre));
+                    int matches = r.Performers.Count(m => m.styles.Contains(n.sceneGenre));
                     int pay = matches > 0 ? 40 + 12 * matches : 22; r.cash += pay; r.fans += 8;
-                    foreach (var m in r.crew) m.stamina = Math.Max(0, m.stamina - (matches > 0 ? 1 : 2));
+                    foreach (var m in r.Performers) m.stamina = Math.Max(0, m.stamina - (matches > 0 ? 1 : 2));
                     body = $"The slot paid $"+pay+" and won 8 fans."; break;
                 case "recruit":
                     var guest = Candidate(r); if (r.crew.Count == r.capacity) { r.capacity++; r.cash -= 45; }
@@ -343,7 +386,7 @@ namespace LastExit
         public bool SupplyStrings(Tour r, int replace = -1)
         {
             if (!AtDesk(r) || r.cash <= 36 || r.cargo.Contains("strings")) return false;
-            if (r.cargo.Count == Data.Vehicle(r.vehicle).trunk)
+            if (r.cargo.Count == Cargo(r))
             { if (replace < 0 || replace >= r.cargo.Count) return false; r.cargo[replace] = "strings"; }
             else r.cargo.Add("strings");
             r.cash -= 36; return true;
@@ -355,15 +398,22 @@ namespace LastExit
             var t = Terms(r); bool good = crowd >= (final ? t.crowd : 35) && hits >= Math.Ceiling(notes * (final ? t.accuracy : 30) / 100d);
             var taste = Venue(r, Data.Track(track));
             var played = r.Performers.ToArray();
+            if (played.Length == 0) return false;
             float basePay = warmup ? 35 + crowd * .35f : 65 + crowd * .8f + played.Sum(m => m.charisma) * 2;
             int pay = good ? Mathf.RoundToInt((basePay + played.Sum(m => Trait(m, g => g.fee))) * taste.cash) : -30;
             int fans = good ? Mathf.RoundToInt((8 + 16f * hits / notes + crowd * .1f) * taste.fans) : 0;
+            if (good)
+            {
+                pay = Mathf.RoundToInt(pay * (1 + .20f * played.Count(m => m.legend == "closer") + (r.mods.Contains("door") ? .1f : 0)));
+                fans = Mathf.RoundToInt(fans * (1 + .25f * played.Count(m => m.legend == "draw")));
+            }
             r.cash += pay; r.earnings += Math.Max(0, pay); r.fans += fans; r.shows++;
             var recap = r.recap = new ShowRecap { track = track, hits = hits, notes = notes, crowd = Mathf.RoundToInt(crowd),
                 pay = pay, fans = fans, warmup = warmup };
             Result(r, "", $"Door pay ${pay} · {fans} new fans. {hits}/{notes} notes. {taste.name}.");
             WriteReview(r, recap, good);
             if (!final) Backstage(r, recap, played, good);
+            foreach (var m in played) recap.damage += Wear(r, m, random.Next(8, 17));
             foreach (var m in r.crew)
             {
                 if (m.injuredShows > 0) m.injuredShows--;

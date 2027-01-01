@@ -49,9 +49,10 @@ namespace LastExit
             Display("event", "");
             var page = Element("shop-page road-page");
             page.EnableInClassList("road-recruit", recruit);
+            page.style.backgroundImage = new StyleBackground(Resources.Load<Texture2D>(SetupArt + "wall"));
             screen.Add(page);
             var picture = Art("road-stories-" + print, "road-picture");
-            picture.scaleMode = ScaleMode.StretchToFill;
+            picture.scaleMode = ScaleMode.ScaleToFit;
             picture.uv = new Rect((tile % 3 + .035f) / 3f, (2 - tile / 3 + .045f) / 3f, .93f / 3f, .91f / 3f);
             page.Add(picture);
             page.Add(StopHeader());
@@ -60,7 +61,7 @@ namespace LastExit
             var note = Element("road-note");
             if (!recruit) Paper(note);
             work.Add(note);
-            note.Add(Text((stop.city + ", " + stop.abbr).ToUpperInvariant() + "    /    STOP " + stop.depth, "road-town"));
+            note.Add(Text("DETOUR    /    " + (stop.city + ", " + stop.abbr).ToUpperInvariant() + "    /    STOP " + stop.depth, "road-town"));
             var e = home || result ? null : Rules.Event(Run);
             string title = result ? Run.resultTitle : home ? "Back home" : e.title;
             note.Add(Text(title.ToUpperInvariant(), "road-title"));
@@ -82,7 +83,7 @@ namespace LastExit
             }
             else
             {
-                note.Add(Text(e.body, "road-detail"));
+                note.Add(Text(stop.damage + e.body, "road-detail"));
                 Paged(choices, e.choices, 4, (panel, option) =>
                 {
                     var button = Button(option.label, () =>
