@@ -650,7 +650,10 @@ public sealed class ScreenTests
                     game.RenderTour(); yield return null; yield return null;
                     Fits(root);
                     Assert.That(root.Q("close-recap"), Is.Null);
-                    Assert.That(root.Q<Image>(className: "backstage-print").worldBound.height, Is.GreaterThan(100));
+                    var illustration = root.Q<Image>(className: "backstage-print");
+                    Assert.That(illustration.worldBound.height, Is.GreaterThan(100));
+                    Assert.That(illustration.image.name, Is.EqualTo(kind == "press" ? "encore-journalist" : "encore-print"));
+                    if (kind == "press") Assert.That(illustration.uv, Is.EqualTo(new Rect(0, 0, 1, 1)));
                     Capture(target, "last-exit-after-" + kind + (scale > 1 ? "-compact" : ""));
                 }
                 Press(root, "Band & gear"); Press(root, "Back to stop");
